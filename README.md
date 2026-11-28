@@ -15,6 +15,14 @@ rebuilt, compared and analysed with SQL.
 **You can run the whole software without any hardware**, because a built-in
 simulator behaves like the real robot (noisy sonar, drifting wheels).
 
+## The robot running
+
+<img src="docs/media/robot_photo.jpg" alt="The finished GRIDMAP robot" width="300">
+
+- [Video of the real robot driving](docs/media/robot_running.mp4) (29 s, no sound)
+- [Video of the simulator mapping a room](docs/gridmap_demo.mp4) (78 s, no sound)
+- [Project report (PDF)](docs/GRIDMAP_Report.pdf)
+
 ## The robot as built (November 2026)
 
 The final robot uses an **ESP32-CAM** (camera switched off) instead of the
