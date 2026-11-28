@@ -1,0 +1,814 @@
+<title>GRIDMAP Two-Battery Power</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  /* Layout: a step list on the left (a step bar on phones), one step on screen at a time, diagram first. */
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #16202c; --muted: #55606e; --line: #dfe3e8; --line2: #eef0f3;
+    --panel: #f3f5f8; --nav: #16202c; --nav-ink: #c7d0db; --accent: #1f5fbf; --accent-bg: #e6f0fc;
+    --warn: #8a3d06; --warn-bg: #fdf0e3; --ok: #1c7c4a; --ok-bg: #e4f4ea; --bad: #b42318; --bad-bg: #fdecea;
+    --head: "Space Grotesk", Inter, system-ui, -apple-system, sans-serif;
+    --body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #0f151c; --card: #161e27; --ink: #e6ebf1; --muted: #9aa6b4; --line: #2a3542; --line2: #212b36;
+    --panel: #1b2430; --nav: #0b1016; --nav-ink: #b7c2ce; --accent: #6ea2ef; --accent-bg: #1c2b40;
+    --warn: #f3b37a; --warn-bg: #3a2614; --ok: #7fd3a3; --ok-bg: #16301f; --bad: #f19a8f; --bad-bg: #3a1a17; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #0f151c; --card: #161e27; --ink: #e6ebf1; --muted: #9aa6b4; --line: #2a3542; --line2: #212b36;
+    --panel: #1b2430; --nav: #0b1016; --nav-ink: #b7c2ce; --accent: #6ea2ef; --accent-bg: #1c2b40;
+    --warn: #f3b37a; --warn-bg: #3a2614; --ok: #7fd3a3; --ok-bg: #16301f; --bad: #f19a8f; --bad-bg: #3a1a17; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { display: flex; min-height: 100vh; }
+  aside { flex: 0 0 280px; background: var(--nav); color: var(--nav-ink); padding-block: 24px; padding-inline: 16px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .brand { font: 600 20px var(--head); color: #fff; padding: 0 10px; }
+  .brand-sub { font-size: 13px; color: #8e9aa8; padding: 2px 10px 18px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .steps button { width: 100%; text-align: left; border: 0; background: none; color: var(--nav-ink); padding: 9px 10px; border-radius: 8px;
+    display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14.5px; min-height: 44px; transition: background-color .15s; }
+  .steps button:hover { background: #1f2c3b; color: #fff; }
+  .steps button.on { background: #1f5fbf; color: #fff; }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #4a5a6c; display: grid; place-items: center;
+    font: 600 12.5px var(--body); font-variant-numeric: tabular-nums; }
+  .steps button.on .num { border-color: #fff; }
+  .steps button.done .num { background: #2e9e63; border-color: #2e9e63; color: #fff; }
+  .prog { margin: 18px 10px 0; font-size: 13px; color: #8e9aa8; }
+  .bar { height: 6px; background: #263445; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #2e9e63; width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+  main { flex: 1; min-width: 0; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .inner { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: .04em; text-transform: uppercase; }
+  h1 { margin: 2px 0 0; font: 600 28px/1.2 var(--head); text-wrap: balance; }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 68ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .card h2 { margin: 0 0 12px; font: 600 17px var(--head); }
+  .figure { background: #f3f5f8; border-radius: 10px; overflow-x: auto; border: 1px solid var(--line); }
+  .figure .t { fill: #16202c; } .figure .tm { fill: #55606e; } .figure .halo { stroke: #f3f5f8; }
+  .figure svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  ol.conn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  ol.conn li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .sw { width: 18px; height: 6px; border-radius: 3px; margin-top: 10px; box-shadow: 0 0 0 1px var(--line); }
+  .from { font-weight: 600; } .arrow { color: var(--muted); padding: 0 4px; }
+  .note { font-size: 14px; color: var(--muted); }
+  .callout { border-radius: 10px; padding: 12px 14px; font-size: 14.5px; }
+  .callout.warn { background: var(--warn-bg); color: var(--warn); }
+  .callout.ok { background: var(--ok-bg); color: var(--ok); }
+  .callout.bad { background: var(--bad-bg); color: var(--bad); }
+  .callout b { font-weight: 600; }
+  .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn { min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-weight: 500; }
+  .btn.primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .check { display: flex; gap: 10px; align-items: center; margin-left: auto; font-weight: 500; cursor: pointer; min-height: 44px; }
+  .check input { width: 22px; height: 22px; accent-color: #2e9e63; }
+  ul.plain, ol.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  code { font: 13.5px var(--mono); background: var(--line2); padding: 1px 6px; border-radius: 4px; }
+  .pins { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .pins td { padding: 9px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  .pins td:first-child { font: 600 14px var(--mono); white-space: nowrap; padding-left: 0; }
+  .pins tr:last-child td { border-bottom: 0; }
+  /* svg text uses theme tokens */
+  .t { fill: var(--ink); font-family: var(--body); }
+  .tm { fill: var(--muted); font-family: var(--body); }
+  .halo { stroke: var(--panel); }
+  .mobilebar { display: none; }
+  @media (max-width: 900px) {
+    aside { display: none; }
+    main { padding-block: 0 40px; }
+    .mobilebar { display: flex; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--nav); color: #fff;
+      margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 16px calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+      padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); gap: 10px; align-items: center; }
+    body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--nav); }
+    .mobilebar select { flex: 1; min-width: 0; min-height: 44px; border-radius: 8px; border: 0; padding: 0 10px; font: 500 16px var(--body); background: #24313f; color: #fff; }
+    .mobilebar .p { font-size: 13px; color: #b7c2ce; white-space: nowrap; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    h1 { font-size: 23px; }
+    .card { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bar i, .steps button { transition: none; } }
+  table.tests { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 520px; }
+  table.tests th, table.tests td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  table.tests th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  table.tests td:first-child { font-family: var(--mono); color: var(--muted); width: 2em; }
+  table.tests tr:last-child td { border-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  .ok-t { color: var(--ok); font-weight: 600; } .bad-t { color: var(--bad); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <aside aria-label="Steps">
+    <div class="brand">GRIDMAP</div>
+    <div class="brand-sub">Two batteries · two Unos</div>
+    <ol class="steps" id="steps"></ol>
+    <div class="prog"><span id="prog-t">0 of 0 done</span><div class="bar"><i id="prog-b"></i></div></div>
+  </aside>
+  <main>
+    <div class="mobilebar">
+      <label for="msel" class="p">Step</label>
+      <select id="msel"></select>
+      <span class="p" id="mprog"></span>
+    </div>
+    <div class="inner" id="page"></div>
+  </main>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- drawing kit
+const NS = "http://www.w3.org/2000/svg";
+const C = { red: "#d62828", blk: "#2b2b2b", yel: "#d9a400", org: "#f08000", brn: "#8b5a2b", grn: "#23963a", pur: "#8e44ad",
+  cyn: "#0a95aa", pnk: "#e0559a", gry: "#7a7a7a", pcb: "#1d5fa8", uno: "#0f7c78", term: "#2f8de4", pin: "#c9a227" };
+function mk(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function T(g, x, y, s, o = {}) {
+  const e = mk("text", { x, y, "font-size": o.size || 13, "font-weight": o.w || 500, "text-anchor": o.a || "start", class: o.cls || "t" }, g);
+  if (o.fill) e.setAttribute("style", "fill:" + o.fill); e.textContent = s; return e;
+}
+function R(g, x, y, w, h, fill, o = {}) { return mk("rect", { x, y, width: w, height: h, rx: o.rx ?? 6, fill, stroke: o.stroke || "rgba(0,0,0,.35)", "stroke-width": o.sw ?? 1.5 }, g); }
+function dot(g, x, y, r = 4.5, fill = C.pin) { return mk("circle", { cx: x, cy: y, r, fill, stroke: "#fff", "stroke-width": 1.5 }, g); }
+function wire(g, pts, color, o = {}) {
+  const d = "M " + pts.map(p => p.join(" ")).join(" L ");
+  mk("path", { d, fill: "none", class: "halo", "stroke-width": (o.w || 4) + 4, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  mk("path", { d, fill: "none", stroke: color, "stroke-width": o.w || 4, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": o.dash || "none" }, g);
+  pts.forEach((p, i) => { if (i === 0 || i === pts.length - 1) mk("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color, stroke: "#fff", "stroke-width": 1.5 }, g); });
+}
+function tag(g, x, y, s, color, a = "middle") {
+  const w = 7.2 * s.length + 16, x0 = a === "middle" ? x - w / 2 : a === "end" ? x - w : x;
+  R(g, x0, y - 12, w, 22, color, { rx: 11, stroke: "none" }); T(g, x0 + w / 2, y + 4, s, { size: 12, w: 600, a: "middle", fill: "#fff" });
+}
+function svg(w, h, label) { const s = mk("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label }); return s; }
+
+// ESP32 DOIT DevKit V1, USB at the bottom, real pin order
+const ESP_L = ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"];
+const ESP_R = ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"];
+function esp(g, x, y, hl = [], o = {}) {
+  const P = 24, w = 150, h = 70 + 14 * P + 30;
+  R(g, x, y, w, h, "#1c1c1c", { rx: 8 });
+  R(g, x + 40, y + 8, 70, 46, "#b9bec4", { rx: 3 }); T(g, x + 75, y + 37, "ESP32", { size: 13, w: 700, a: "middle", fill: "#333" });
+  R(g, x + 55, y + h - 10, 40, 18, "#9aa0a6", { rx: 3 }); T(g, x + 75, y + h + 24, "USB", { size: 11, w: 600, a: "middle", cls: "tm" });
+  const pins = {};
+  ESP_L.forEach((n, i) => { const py = y + 70 + i * P, on = hl.includes("L" + n);
+    dot(g, x, py, on ? 6 : 4, on ? C.pin : "#555"); T(g, x + 12, py + 4.5, n, { size: on ? 13 : 11, w: on ? 700 : 500, fill: on ? "#fff" : "#8a8a8a" }); pins["L" + n] = [x, py]; });
+  ESP_R.forEach((n, i) => { const py = y + 70 + i * P, on = hl.includes("R" + n);
+    dot(g, x + w, py, on ? 6 : 4, on ? C.pin : "#555"); T(g, x + w - 12, py + 4.5, n === "TX2" ? "TX2 (D17)" : n, { size: on ? 13 : 11, w: on ? 700 : 500, a: "end", fill: on ? "#fff" : "#8a8a8a" }); pins["R" + n] = [x + w, py]; });
+  if (o.label !== false) T(g, x + w / 2, y - 10, "ESP32 DevKit V1", { size: 13, w: 600, a: "middle" });
+  return pins;
+}
+// Uno with the HW-130 shield pressed on top (top view; positions approximate, labels match the board print)
+function shield(g, x, y, hl = []) {
+  const w = 320, h = 220;
+  R(g, x - 8, y + 8, w, h, C.uno, { rx: 10 });
+  R(g, x, y, w, h, C.pcb, { rx: 10 });
+  T(g, x + w / 2, y + h / 2 - 4, "HW-130 shield on the Uno", { size: 14, w: 700, a: "middle", fill: "#fff" });
+  const P = {};
+  const term = (k, tx, ty, left) => { const on = hl.includes(k);
+    R(g, left ? tx : tx - 30, ty - 20, 30, 40, on ? "#5fb0ff" : C.term, { rx: 3, stroke: on ? "#fff" : "rgba(0,0,0,.4)", sw: on ? 2.5 : 1.5 });
+    T(g, left ? tx + 40 : tx - 40, ty + 5, k, { size: 14, w: 700, a: left ? "start" : "end", fill: "#fff" });
+    P[k] = [left ? tx : tx, ty]; };
+  term("M1", x, y + 48, true); term("M2", x, y + 118, true); term("M4", x + w, y + 48, false); term("M3", x + w, y + 118, false);
+  // EXT_PWR + PWR jumper
+  const eon = hl.includes("EXT");
+  R(g, x, y + 160, 30, 44, eon ? "#5fb0ff" : C.term, { rx: 3, stroke: eon ? "#fff" : "rgba(0,0,0,.4)", sw: eon ? 2.5 : 1.5 });
+  T(g, x + 38, y + 176, "EXT_PWR", { size: 12, w: 700, fill: "#fff" }); T(g, x + 38, y + 196, "+  −", { size: 13, w: 700, fill: "#fff" });
+  P.EXTP = [x, y + 171]; P.EXTN = [x, y + 194];
+  const jon = hl.includes("JMP");
+  R(g, x + 110, y + 172, 30, 16, jon ? "#ffd166" : "#111", { rx: 3, stroke: jon ? "#fff" : "#000", sw: jon ? 2.5 : 1 });
+  T(g, x + 125, y + 205, "PWR jumper", { size: 11, w: 600, a: "middle", fill: "#dbe7f5" });
+  P.JMP = [x + 125, y + 172];
+  // servo headers top-left: SER1 and SERVO_2, pins − + S
+  const hdr = (name, hx, hy, key) => { R(g, hx - 6, hy - 9, 56, 18, "#111", { rx: 2, stroke: "#000", sw: 1 });
+    ["−", "+", "S"].forEach((s, i) => { const on = hl.includes(key + s); dot(g, hx + 4 + i * 18, hy, on ? 6 : 4, on ? C.pin : "#777");
+      T(g, hx + 4 + i * 18, hy + 24, s, { size: 13, w: 800, a: "middle", fill: "#fff" }); P[key + s] = [hx + 4 + i * 18, hy]; });
+    T(g, hx + 22, hy + 40, name, { size: 11, w: 700, a: "middle", fill: "#dbe7f5" }); };
+  hdr("SERVO_2", x + 70, y + 30, "S2"); hdr("SER1", x + 140, y + 30, "S1");
+  // the soldered 3 x 6 header by the analog pins: A row, +5V row, GND row
+  [["V", h - 70], ["G", h - 50], ["A", h - 30]].forEach(([k, dy]) => {
+    T(g, x + 192, y + dy + 4, k === "V" ? "+5" : k === "G" ? "Gnd" : "A0-5", { size: 11, w: 700, a: "end", fill: "#dbe7f5" });
+    for (let i = 0; i < 6; i++) { const ax = x + 200 + i * 20, key = k === "A" ? "A" + i : k + i, on = hl.includes(key);
+      dot(g, ax, y + dy, on ? 6 : 4, on ? C.pin : "#9fb8d6");
+      if (k === "A") T(g, ax, y + dy + 16, "A" + i, { size: 10.5, w: on ? 800 : 600, a: "middle", fill: on ? "#fff" : "#cfe0f3" });
+      P[key] = [ax, y + dy]; }
+  });
+  return P;
+}
+// close-up of the 3 x 6 header soldered next to A0-A5. Pin 1 of each row is the column under A0.
+function hdr3(g, x, y, o = {}) {
+  const sp = o.sp || 40, rs = o.rs || 40, hl = o.hl || [], L = o.labels;
+  const x0 = x + 90, y0 = y + 34, w = 90 + 5 * sp + 40, h = 34 + 2 * rs + (L ? 56 : 44);
+  R(g, x, y, w, h, C.pcb, { rx: 8 });
+  // the shield's board edge runs just below the A0-5 row
+  mk("line", { x1: x + 8, y1: y + h - 4, x2: x + w - 8, y2: y + h - 4, stroke: "#ffd166", "stroke-width": 3, "stroke-dasharray": "8 6" }, g);
+  const P = {};
+  [["V", "+5", "#ffb3b3"], ["G", "Gnd", "#d6dde5"], ["A", "A0-5", "#cfe0f3"]].forEach(([k, name, col], r) => {
+    const py = y0 + r * rs;
+    T(g, x + 14, py + 5, name, { size: 13, w: 800, fill: col });
+    for (let c = 0; c < 6; c++) {
+      const px = x0 + c * sp, key = k + c, on = hl.includes(key);
+      R(g, px - 13, py - 13, 26, 26, "#111", { rx: 2, stroke: on ? "#ffd166" : "#000", sw: on ? 2.5 : 1 });
+      dot(g, px, py, on ? 6 : 4, on ? C.pin : "#777");
+      if (k === "A" && !L) T(g, px, py + 25, "A" + c, { size: 11, w: 700, a: "middle", fill: "#cfe0f3" });
+      if (L && L[key]) T(g, px, py + 30, (k === "A" ? "A" + c + ": " : "") + L[key], { size: 11, w: 600, a: "middle", fill: /spare|empty/.test(L[key]) ? "#9fb8d6" : "#fff" });
+      P[key] = [px, py];
+    }
+  });
+  if (o.title) T(g, x + w / 2, y + h + 20, o.title, { size: 12.5, w: 600, a: "middle", cls: "tm" });
+  return P;
+}
+function resistor(g, x1, y1, x2, y2, label, bands) {
+  mk("line", { x1, y1, x2, y2, stroke: "#9a9a9a", "stroke-width": 2.5 }, g);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const b = mk("g", { transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+  R(b, -18, -7, 36, 14, "#e6c79c", { rx: 7, stroke: "#8a6b3f", sw: 1.2 });
+  bands.forEach((c, i) => mk("rect", { x: -11 + i * 6, y: -7, width: 3, height: 14, fill: c }, b));
+  if (label) T(g, mx + (Math.abs(ang) > 45 ? 14 : 0), my + (Math.abs(ang) > 45 ? 4 : -14), label, { size: 13, w: 800, a: Math.abs(ang) > 45 ? "start" : "middle" });
+}
+const BR_1K = ["#8b4513", "#111", "#d62828"], BR_2K = ["#d62828", "#111", "#d62828"];
+// heat-shrunk solder joint
+function joint(g, x, y) { R(g, x - 16, y - 8, 32, 16, "rgba(40,40,40,.55)", { rx: 6, stroke: "none" }); dot(g, x, y, 4, "#c9c9c9"); }
+// female jumper end (black housing) with a label above it
+function fend(g, x, y, label) { R(g, x - 12, y - 7, 24, 14, "#222", { rx: 2, stroke: "#000", sw: 1 }); T(g, x, y - 16, label, { size: 12, w: 700, a: "middle" }); }
+function hcsr(g, x, y) {
+  R(g, x, y, 200, 74, "#1e88c7", { rx: 6 });
+  [52, 148].forEach(dx => mk("circle", { cx: x + dx, cy: y + 44, r: 22, fill: "#dde2e6", stroke: "#555", "stroke-width": 3 }, g));
+  T(g, x + 100, y + 92, "HC-SR04", { size: 12.5, w: 600, a: "middle" });
+  const P = {}; ["VCC", "TRIG", "ECHO", "GND"].forEach((n, i) => { const px = x + 46 + i * 36; dot(g, px, y, 5.5);
+    T(g, px, y + 16, n, { size: 9.5, w: 700, a: "middle", fill: "#fff" }); P[n] = [px, y]; });
+  return P;
+}
+function servo(g, x, y, rev = false) {
+  R(g, x, y, 120, 56, "#2f6fd6", { rx: 6 }); mk("circle", { cx: x + 88, cy: y + 28, r: 13, fill: "#fff", stroke: "#1c4791", "stroke-width": 2 }, g);
+  T(g, x + 42, y + 33, "SG90", { size: 13, w: 700, a: "middle", fill: "#fff" });
+  const order = [["brown", C.brn], ["red", C.red], ["orange", C.org]]; if (rev) order.reverse();
+  const P = {}; order.forEach(([n, c], i) => {
+    const py = y + 12 + i * 16, px = x - 34;
+    mk("line", { x1: x, y1: py, x2: px, y2: py, stroke: c, "stroke-width": 3.5 }, g); R(g, px - 10, py - 6, 12, 12, "#222", { rx: 2, stroke: "#000", sw: 1 });
+    P[n] = [px - 10, py]; });
+  T(g, x + 60, y - 8, "SG90 servo", { size: 13, w: 600, a: "middle" });
+  return P;
+}
+function ir(g, x, y, name) {
+  R(g, x, y, 120, 70, "#2b2b2b", { rx: 6 });
+  mk("circle", { cx: x + 96, cy: y + 22, r: 8, fill: "#ddd" }, g); mk("circle", { cx: x + 96, cy: y + 48, r: 8, fill: "#111", stroke: "#888" }, g);
+  R(g, x + 52, y + 26, 22, 18, "#1d5fa8", { rx: 2, stroke: "#000", sw: 1 });
+  T(g, x + 60, y - 8, name, { size: 13, w: 600, a: "middle" });
+  const P = {}; ["VCC", "GND", "OUT"].forEach((n, i) => { const py = y + 16 + i * 19; dot(g, x, py, 5); T(g, x + 10, py + 4, n, { size: 10.5, w: 700, fill: "#fff" }); P[n] = [x, py]; });
+  return P;
+}
+function motorIcon(g, x, y, flip, label, term) {
+  // flip: gearbox on the right (true) or left (false); body runs horizontally in this icon
+  R(g, flip ? x + 50 : x, y, 50, 34, "#f4c430", { rx: 6, stroke: "#a07d00" });
+  R(g, flip ? x : x + 50, y + 4, 50, 26, "#d3d8dc", { rx: 12, stroke: "#7d858c" });
+  const tx = flip ? x - 2 : x + 102;
+  R(g, tx - 4, y + 7, 6, 7, "#b08d57", { rx: 1, stroke: "#6b532f", sw: 1 }); R(g, tx - 4, y + 20, 6, 7, "#b08d57", { rx: 1, stroke: "#6b532f", sw: 1 });
+  T(g, x + 50, y - 8, label, { size: 12.5, w: 700, a: "middle" });
+  return [[tx - 1, y + 10.5], [tx - 1, y + 23.5]];
+}
+// short labelled stub from a pin, for diagrams where a full route would cross other wires
+function stub(g, [x, y], text, color, left) { wire(g, [[x, y], [left ? x - 40 : x + 40, y]], color, { w: 4 }); T(g, left ? x - 48 : x + 48, y + 4.5, text, { size: 13, w: 600, a: left ? "end" : "start" }); }
+
+// What goes on each pin of the 3 x 6 header. Pin 1 = the column under A0.
+const HDR = {
+  A0: "ESP32 TX2", A1: "empty", A2: "empty", A3: "empty", A4: "empty", A5: "empty",
+  V0: "ESP32 VIN", V1: "HC-SR04 VCC", V2: "servo red", V3: "spare", V4: "spare", V5: "spare",
+  G0: "ESP32 GND", G1: "HC-SR04 GND", G2: "servo brown", G3: "IR left GND", G4: "IR right GND", G5: "2 kΩ leg"
+};
+
+// ---------------------------------------------------------------- the prototype shield
+// Strip area of the "Prototype Shield v.5" (Digital I/O header at the top), drawn as a grid of holes.
+// Columns c = 0..13 left to right. Rows r = 0..13 top to bottom:
+//   r0 top strip (5V) c1..13 · r1-r2 plain pads (strip numbers drawn in r2)
+//   r3-r5 upper block: 10 short strips of 3 holes (c0..9), plain pads c10..13
+//   r6 GND strip c0..12 · r7 5V strip c0..12
+//   r8-r10 lower block + plain pads · r11-r12 plain pads · r13 bottom strip (GND) c0..12
+const PB = { board: "#1f3d8a", edge: "#0f2552", cu: "#cf8f5a", hole: "#15223d", txt: "#dbe7f5",
+  v: "#ef6b5b", g: "#b9c3cd", use: "#f2c14e" };
+function strips(g, x, y, o = {}) {
+  const p = o.p || 30, ax = x + p, ay = y + p;
+  const at = (c, r) => [ax + c * p, ay + r * p];
+  const W = 13 * p + 2 * p + 78, H = 13 * p + 2 * p;
+  if (!o.bare) R(g, x, y, W, H, PB.board, { rx: 10, stroke: PB.edge, sw: 2 });
+  const t = o.tint || {}, sw = Math.round(p * 0.7);
+  const hs = (r, c0, c1, k) => R(g, ax + c0 * p - sw / 2, ay + r * p - sw / 2, (c1 - c0) * p + sw, sw, t[k] || PB.cu, { rx: sw / 2, stroke: "none" });
+  const vs = (c, r0, r1, k) => R(g, ax + c * p - sw / 2, ay + r0 * p - sw / 2, sw, (r1 - r0) * p + sw, t[k] || PB.cu, { rx: sw / 2, stroke: "none" });
+  hs(0, 1, 13, "T"); hs(6, 0, 12, "G"); hs(7, 0, 12, "V"); hs(13, 0, 12, "B");
+  for (let n = 1; n <= 10; n++) { vs(n - 1, 3, 5, "U" + n); vs(n - 1, 8, 10, "L" + n); }
+  const hr = Math.max(4, p * 0.19);
+  const hole = (c, r) => { const [hx, hy] = at(c, r); mk("circle", { cx: hx, cy: hy, r: hr, fill: PB.hole, stroke: PB.cu, "stroke-width": 2 }, g); };
+  for (let c = 1; c <= 13; c++) hole(c, 0);
+  for (let c = 0; c <= 13; c++) hole(c, 1);
+  for (let c = 10; c <= 13; c++) hole(c, 2);
+  for (let c = 0; c <= 13; c++) for (const r of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) hole(c, r);
+  for (let c = 0; c <= 12; c++) hole(c, 13);
+  for (let n = 1; n <= 10; n++) { const [nx, ny] = at(n - 1, 2); T(g, nx, ny + 5, String(n), { size: Math.max(11, p * 0.42), w: 800, a: "middle", fill: o.mark && o.mark.includes(n) ? PB.use : PB.txt }); }
+  const lx = ax + 13 * p + p * 0.8;
+  [[0, "5V", PB.v], [6, "GND", PB.g], [7, "5V", PB.v], [13, "GND", PB.g]].forEach(([r, s, c]) => T(g, lx, ay + r * p + 5, s, { size: Math.max(12, p * 0.44), w: 800, fill: c }));
+  return { at, ax, ay, p, W, H };
+}
+// a row (or column) of female sockets; returns the socket centres
+function sockets(g, x, y, n, vertical, pitch = 24) {
+  const w = vertical ? 26 : n * pitch + 4, h = vertical ? n * pitch + 4 : 26;
+  R(g, x - 13, y - 13, w, h, "#111", { rx: 3, stroke: "#000", sw: 1 });
+  const pts = [];
+  for (let i = 0; i < n; i++) { const px = vertical ? x : x + i * pitch, py = vertical ? y + i * pitch : y;
+    R(g, px - 5, py - 5, 10, 10, "#2c2c2c", { rx: 1, stroke: "#555", sw: 1 }); pts.push([px, py]); }
+  return pts;
+}
+// the whole board, top view, as in the photos (Digital I/O along the top edge)
+function boardFull(g, x, y, o = {}) {
+  const W = 700, H = 530;
+  R(g, x, y, W, H, PB.board, { rx: 12, stroke: PB.edge, sw: 2 });
+  sockets(g, x + 190, y + 26, 10, false, 22); sockets(g, x + 430, y + 26, 8, false, 22);
+  T(g, x + 400, y + 64, "Digital I/O (AREF, GND, 13 … 0)", { size: 12, w: 700, a: "middle", fill: PB.txt });
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 2; r++) mk("circle", { cx: x + 30 + c * 22, cy: y + 24 + r * 22, r: 6, fill: PB.hole, stroke: PB.cu, "stroke-width": 2.5 }, g);
+  T(g, x + 52, y + 80, "ICSP", { size: 12, w: 700, a: "middle", fill: PB.txt });
+  mk("circle", { cx: x + 130, cy: y + 30, r: 10, fill: "#e9eef2", stroke: "#9aa", "stroke-width": 1.5 }, g);
+  T(g, x + 130, y + 58, "LED1", { size: 11, w: 700, a: "middle", fill: PB.txt });
+  R(g, x + 22, y + 100, 130, 92, "none", { rx: 3, stroke: "#9fb8d6", sw: 1.5 });
+  T(g, x + 87, y + 150, "SOIC / DIP pads", { size: 12, w: 700, a: "middle", fill: PB.txt });
+  for (let c = 0; c < 6; c++) for (let r = 0; r < 9; r++) mk("circle", { cx: x + 32 + c * 22, cy: y + 214 + r * 22, r: 5, fill: PB.hole, stroke: PB.cu, "stroke-width": 2 }, g);
+  T(g, x + 87, y + 418, "plain pads", { size: 12, w: 700, a: "middle", fill: PB.txt });
+  const S = strips(g, x + 175, y + 70, { p: 26, bare: true, tint: o.tint, mark: o.mark });
+  // right edge: the 5V and GND socket strips
+  const s5 = sockets(g, x + 668, y + 128, 5, true, 24), sG = sockets(g, x + 668, y + 300, 5, true, 24);
+  T(g, x + 668, y + 104, "5V", { size: 14, w: 800, a: "middle", fill: PB.v });
+  T(g, x + 668, y + 276, "GND", { size: 14, w: 800, a: "middle", fill: PB.g });
+  // bottom: power header and analog header, with their printed names
+  const pw = sockets(g, x + 300, y + H - 30, 6, false, 24), an = sockets(g, x + 470, y + H - 30, 6, false, 24);
+  ["RST", "3V", "5V", "Gnd", "Gnd", "Vin"].forEach((s, i) => T(g, pw[i][0], y + H - 50, s, { size: 11, w: 700, a: "middle", fill: s === "5V" ? PB.v : s === "Gnd" ? PB.g : PB.txt }));
+  ["0", "1", "2", "3", "4", "5"].forEach((s, i) => T(g, an[i][0], y + H - 50, s, { size: 11, w: 700, a: "middle", fill: PB.txt }));
+  T(g, x + 585, y + H - 68, "Analog In", { size: 11, w: 700, a: "middle", fill: PB.txt });
+  R(g, x + 20, y + H - 76, 52, 52, "#cfcfcf", { rx: 4, stroke: "#777", sw: 1.5 }); mk("circle", { cx: x + 46, cy: y + H - 50, r: 14, fill: "#333" }, g);
+  T(g, x + 46, y + H - 84, "RESET", { size: 11, w: 700, a: "middle", fill: PB.txt });
+  mk("circle", { cx: x + 110, cy: y + H - 48, r: 10, fill: "#e9eef2", stroke: "#9aa", "stroke-width": 1.5 }, g);
+  T(g, x + 110, y + H - 66, "LED2", { size: 11, w: 700, a: "middle", fill: PB.txt });
+  R(g, x + 150, y + H - 76, 52, 52, "#cfcfcf", { rx: 4, stroke: "#777", sw: 1.5 }); mk("circle", { cx: x + 176, cy: y + H - 50, r: 14, fill: "#333" }, g);
+  T(g, x + 176, y + H - 84, "S1", { size: 11, w: 700, a: "middle", fill: PB.txt });
+  return { S, s5, sG, pw: { RST: pw[0], V3: pw[1], V5: pw[2], G1: pw[3], G2: pw[4], VIN: pw[5] }, an };
+}
+function mpin(g, [px, py], s = 18) {
+  R(g, px - s / 2, py - s / 2, s, s, "#111", { rx: 2, stroke: "#000", sw: 1 });
+  R(g, px - s / 6, py - s / 6, s / 3, s / 3, "#d4af37", { rx: 1, stroke: "none" });
+}
+function flatRes(g, a, b, bands) { resistor(g, a[0], a[1], b[0], b[1], "", bands); dot(g, a[0], a[1], 3.5, "#9a9a9a"); dot(g, b[0], b[1], 3.5, "#9a9a9a"); }
+// R2 and R3 standing side by side, top legs joined: an upside-down U seen from above
+function standRes(g, a, b) {
+  mk("path", { d: `M ${a[0] + 9} ${a[1]} C ${a[0] + 24} ${a[1]}, ${b[0] + 24} ${b[1]}, ${b[0] + 9} ${b[1]}`, fill: "none", stroke: "#9a9a9a", "stroke-width": 3 }, g);
+  [a, b].forEach(([cx, cy]) => {
+    mk("circle", { cx, cy, r: 10, fill: "#e6c79c", stroke: "#8a6b3f", "stroke-width": 1.5 }, g);
+    mk("circle", { cx, cy, r: 5.5, fill: "none", stroke: "#2f6fd6", "stroke-width": 2.5 }, g);
+  });
+}
+function badge(g, x, y, n, color = "#1f5fbf") {
+  mk("circle", { cx: x, cy: y, r: 12, fill: color, stroke: "#fff", "stroke-width": 2.5 }, g);
+  T(g, x, y + 5, String(n), { size: 13, w: 800, a: "middle", fill: "#fff" });
+}
+// what goes where (column, row) in the strip area
+const LAY = { echo: [1, 4], d26: [5, 4], r1a: [1, 3], r1b: [5, 3], r2a: [5, 5], r2b: [5, 6], v33: [[8, 3], [8, 4], [8, 5]] };
+function parts(g, S, list, o = {}) {
+  const at = S.at;
+  if (list.includes("1k")) flatRes(g, at(...LAY.r1a), at(...LAY.r1b), ["#2f6fd6", "#d62828", "#8b4513"]);
+  if (list.includes("2k")) standRes(g, at(...LAY.r2a), at(...LAY.r2b));
+  if (list.includes("pins")) [LAY.echo, LAY.d26, ...LAY.v33].forEach(cr => mpin(g, at(...cr), S.p * 0.62));
+  if (o.badges) {
+    const b = (cr, dx, dy, n, col) => { const [px, py] = at(...cr); badge(g, px + dx, py + dy, n, col); };
+    if (list.includes("pins")) {
+      b(LAY.echo, -S.p * 0.5, -S.p * 0.5, 1, "#8e44ad");
+      b(LAY.d26, S.p * 0.5, -S.p * 0.5, 2, "#8e44ad");
+      b([8, 4], S.p * 0.62, 0, 3, "#d0447e");
+    }
+    if (list.includes("1k")) b([3, 3], 0, S.p * 0.55, 4, "#8b5a2b");
+    if (list.includes("2k")) b(LAY.r2a, -S.p * 0.62, 0, 5, "#8b5a2b");
+  }
+}
+const USED = { U2: PB.use, U6: PB.use, U9: PB.use };
+const RAILS = { T: PB.v, V: PB.v, G: PB.g, B: PB.g };
+const zoom = (label, fn, h = 500) => () => { const s = svg(760, h, label), g = s; const S = strips(g, 140, 20, { p: 30, tint: fn.tint, mark: fn.mark }); fn(g, S); return s; };
+const withOpts = (fn, opts) => Object.assign(fn, opts);
+
+const testRows = rows => `<div class="scroll"><table class="tests"><thead><tr><th>#</th><th>Red probe</th><th>Black probe</th><th>Expect</th></tr></thead><tbody>${rows.map(([n, a, b, e, ok]) => `<tr><td>${n}</td><td>${a}</td><td>${b}</td><td class="${ok ? "ok-t" : "bad-t"}">${e}</td></tr>`).join("")}</tbody></table></div>`;
+
+// ---------------------------------------------------------------- wiring pictures (one part per step)
+// The hub, simplified to what you plug into. It sits in the same place in every picture.
+function ring(g, [px, py]) { mk("circle", { cx: px, cy: py, r: 15, fill: "none", stroke: "#ffd166", "stroke-width": 3.5 }, g); }
+function hub(g, x, y, hl = []) {
+  R(g, x, y, 280, 380, PB.board, { rx: 12, stroke: PB.edge, sw: 2 });
+  T(g, x + 16, y + 300, "Proto hub", { size: 16, w: 800, fill: "#fff" });
+  const p1 = [x + 60, y + 110], p2 = [x + 130, y + 110], p3 = [[x + 195, y + 82], [x + 195, y + 110], [x + 195, y + 138]];
+  flatRes(g, [x + 60, y + 82], [x + 130, y + 82], ["#2f6fd6", "#d62828", "#8b4513"]);
+  standRes(g, [x + 130, y + 138], [x + 130, y + 164]);
+  [p1, p2, ...p3].forEach(p => mpin(g, p, 18));
+  badge(g, p1[0], p1[1] + 26, 1, "#8e44ad"); badge(g, p2[0] - 22, p2[1], 2, "#8e44ad"); badge(g, p3[1][0] + 24, p3[1][1], 3, "#d0447e");
+  const s5 = sockets(g, x + 252, y + 70, 5, true, 26), sG = sockets(g, x + 252, y + 220, 5, true, 26);
+  T(g, x + 238, y + 74, "5V", { size: 14, w: 800, a: "end", fill: PB.v });
+  T(g, x + 238, y + 224, "GND", { size: 14, w: 800, a: "end", fill: PB.g });
+  const pw = sockets(g, x + 30, y + 356, 6, false, 26);
+  ["RST", "3V", "5V", "Gnd", "Gnd", "Vin"].forEach((s, i) => T(g, pw[i][0], y + 338, s, { size: 11, w: 700, a: "middle", fill: s === "5V" ? PB.v : s === "Gnd" ? PB.g : PB.txt }));
+  // the two feed wires from step 8, in grey
+  wire(g, [s5[0], [x + 300, s5[0][1]]], "#9aa3ad", { w: 4 }); wire(g, [sG[0], [x + 300, sG[0][1]]], "#9aa3ad", { w: 4 });
+  const pts = { p1, p2, p3: p3[1], pw5V: pw[2], pwG: pw[3] };
+  s5.forEach((p, i) => pts["V" + i] = p); sG.forEach((p, i) => pts["G" + i] = p);
+  hl.forEach(k => pts[k] && ring(g, pts[k]));
+  return { s5, sG, pw: { V5: pw[2], G: pw[3] }, p1, p2, p3 };
+}
+// HC-SR04 seen from the front (round "eyes" facing you): pins along the bottom edge
+function hcDown(g, x, y) {
+  R(g, x, y, 200, 74, "#1e88c7", { rx: 6 });
+  [52, 148].forEach(dx => mk("circle", { cx: x + dx, cy: y + 32, r: 22, fill: "#dde2e6", stroke: "#555", "stroke-width": 3 }, g));
+  T(g, x + 212, y + 34, "Ultrasonic sensor", { size: 14, w: 700 }); T(g, x + 212, y + 52, "front view, pins at the bottom", { size: 12, cls: "tm" });
+  const P = {};
+  ["VCC", "TRIG", "ECHO", "GND"].forEach((n, i) => { const px = x + 46 + i * 36; dot(g, px, y + 74, 5.5);
+    T(g, px, y + 66, n, { size: 9.5, w: 700, a: "middle", fill: "#fff" }); P[n] = [px, y + 74]; });
+  return P;
+}
+const feedNote = (g, h) => T(g, 380, h - 10, "Grey = the two feed wires from step 8 (already done). Yellow rings = where this step's wires go.", { size: 12.5, a: "middle", cls: "tm" });
+
+// ---------------------------------------------------------------- two-battery drawings
+// Bare Uno (the spare, no shield), drawn turned so its power header runs along the TOP edge.
+// That puts the round power jack and the USB socket on the RIGHT edge. Vin is the header end next to A0.
+function unoBare(g, x, y, hl = []) {
+  const w = 480, h = 250, P = {};
+  R(g, x, y, w, h, C.uno, { rx: 12, stroke: "#0a5653", sw: 2 });
+  // round jack (top right) and USB (lower right) stick out of the right edge
+  R(g, x + w - 46, y + 18, 66, 58, "#1b1b1b", { rx: 6, stroke: "#000", sw: 1 });
+  mk("circle", { cx: x + w - 4, cy: y + 47, r: 13, fill: "#444", stroke: "#000", "stroke-width": 1 }, g);
+  T(g, x + w + 28, y + 51, "round jack", { size: 12, w: 700 });
+  R(g, x + w - 40, y + 118, 62, 70, "#b9bec4", { rx: 4, stroke: "#777", sw: 1.5 });
+  T(g, x + w + 28, y + 158, "USB", { size: 12, w: 700 });
+  // 5 V regulator: small black part beside the jack
+  R(g, x + w - 82, y + 62, 30, 22, "#222", { rx: 2, stroke: "#000", sw: 1 });
+  [0, 1, 2].forEach(i => R(g, x + w - 79 + i * 10, y + 84, 4, 7, "#bbb", { rx: 1, stroke: "none" }));
+  T(g, x + w - 67, y + 108, "5 V regulator", { size: 11, w: 700, a: "middle", fill: "#d9f2ef" });
+  P.REG = [x + w - 67, y + 73];
+  // the chip and the ON light
+  R(g, x + 34, y + 92, 250, 42, "#1b1b1b", { rx: 3, stroke: "#000", sw: 1 });
+  T(g, x + 159, y + 118, "ATmega328P", { size: 12, w: 700, a: "middle", fill: "#8a8a8a" });
+  const onLit = hl.includes("ON");
+  mk("circle", { cx: x + 330, cy: y + 160, r: 7, fill: onLit ? "#6dff9a" : "#2e7d4f", stroke: "#fff", "stroke-width": 1.5 }, g);
+  T(g, x + 344, y + 165, "ON light", { size: 12, w: 700, fill: "#fff" });
+  P.ON = [x + 330, y + 160];
+  T(g, x + 160, y + 166, "Power Uno", { size: 17, w: 800, a: "middle", fill: "#fff" });
+  T(g, x + 160, y + 186, "the spare Uno, no shield on it", { size: 12, w: 600, a: "middle", fill: "#d9f2ef" });
+  // digital header along the bottom edge: not used
+  R(g, x + 40, y + h - 30, 220, 20, "#111", { rx: 2, stroke: "#000", sw: 1 }); R(g, x + 272, y + h - 30, 176, 20, "#111", { rx: 2, stroke: "#000", sw: 1 });
+  T(g, x + 244, y + h - 38, "digital pins: not used", { size: 11, w: 600, a: "middle", fill: "#9fd1cc" });
+  // analog header (top left): A5 … A0 because the board is turned round
+  R(g, x + 18, y + 11, 6 * 22 + 6, 26, "#111", { rx: 3, stroke: "#000", sw: 1 });
+  ["A5", "A4", "A3", "A2", "A1", "A0"].forEach((n, i) => { const px = x + 30 + i * 22;
+    R(g, px - 5, y + 19, 10, 10, "#2c2c2c", { rx: 1, stroke: "#555", sw: 1 });
+    T(g, px, y + 54, n, { size: 10, w: 600, a: "middle", fill: "#9fd1cc" }); });
+  // power header (top, right of the analog pins)
+  const names = ["Vin", "GND", "GND", "5V", "3.3V", "RESET", "IOREF", ""], keys = ["VIN", "G1", "G2", "V5", "V33", "RST", "IOR", "NC"];
+  R(g, x + 170 - 16, y + 11, 7 * 34 + 32, 26, "#111", { rx: 3, stroke: "#000", sw: 1 });
+  names.forEach((n, i) => { const px = x + 170 + i * 34, py = y + 24, big = i < 4;
+    R(g, px - 5, py - 5, 10, 10, "#2c2c2c", { rx: 1, stroke: "#555", sw: 1 });
+    if (n) T(g, px, y + 54, n, { size: big ? 12.5 : 9.5, w: big ? 800 : 600, a: "middle", fill: n === "5V" || n === "Vin" ? "#ffb3b3" : n === "GND" ? "#e4eaef" : "#9fd1cc" });
+    P[keys[i]] = [px, py]; });
+  hl.forEach(k => P[k] && k !== "ON" && ring(g, P[k]));
+  return P;
+}
+// a two-cell battery holder; its red and black leads come out of the bottom edge
+function pack(g, x, y, label) {
+  const w = 250, h = 96;
+  R(g, x, y, w, h, "#262626", { rx: 8, stroke: "#000" });
+  [y + 14, y + 52].forEach(cy => {
+    R(g, x + 16, cy, 176, 30, "#3f6fb5", { rx: 14, stroke: "#1d3b66" });
+    R(g, x + 192, cy + 9, 7, 12, "#c9c9c9", { rx: 2, stroke: "none" });
+    T(g, x + 104, cy + 20, "cell", { size: 11.5, w: 700, a: "middle", fill: "#dbe7f5" });
+  });
+  R(g, x + 212, y + 26, 26, 36, "#111", { rx: 3, stroke: "#555", sw: 1 }); R(g, x + 217, y + 30, 16, 14, "#9aa0a6", { rx: 2, stroke: "none" });
+  T(g, x + 225, y + 80, "switch", { size: 10.5, w: 700, a: "middle", fill: "#cfcfcf" });
+  T(g, x + w / 2, y - 12, label, { size: 14, w: 700, a: "middle" });
+  const red = [x + 60, y + h + 40], blk = [x + 110, y + h + 40];
+  mk("line", { x1: red[0], y1: y + h, x2: red[0], y2: red[1], stroke: C.red, "stroke-width": 4 }, g);
+  mk("line", { x1: blk[0], y1: y + h, x2: blk[0], y2: blk[1], stroke: C.blk, "stroke-width": 4 }, g);
+  T(g, red[0] - 8, y + h + 24, "red", { size: 12, w: 700, a: "end" }); T(g, blk[0] + 8, y + h + 24, "black", { size: 12, w: 700 });
+  return { red, blk };
+}
+// analog meter set to DCV 10; val = where the needle sits on the black 0-10 scale
+function meter(g, x, y, val) {
+  const w = 210, h = 200, cx = x + w / 2, cy = y + 116, r = 78;
+  R(g, x, y, w, h, "#d9d6cc", { rx: 14, stroke: "#8b8574", sw: 2 });
+  R(g, x + 14, y + 14, w - 28, 110, "#fbfaf5", { rx: 8, stroke: "#8b8574", sw: 1.5 });
+  const pt = (v, rr) => { const a = (150 - v * 12) * Math.PI / 180; return [cx + rr * Math.cos(a), cy - rr * Math.sin(a)]; };
+  const a0 = pt(0, r), a1 = pt(10, r);
+  mk("path", { d: `M ${a0[0]} ${a0[1]} A ${r} ${r} 0 0 1 ${a1[0]} ${a1[1]}`, fill: "none", stroke: "#222", "stroke-width": 2 }, g);
+  for (let v = 0; v <= 10; v++) { const p1 = pt(v, r), p2 = pt(v, v % 2 ? r - 6 : r - 10);
+    mk("line", { x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1], stroke: "#222", "stroke-width": 1.5 }, g);
+    if (v % 2 === 0) { const lp = pt(v, r + 13); T(g, lp[0], lp[1] + 4, String(v), { size: 11, w: 700, a: "middle", fill: "#222" }); } }
+  const n = pt(val, r - 4);
+  mk("line", { x1: cx, y1: cy, x2: n[0], y2: n[1], stroke: "#c0392b", "stroke-width": 2.5, "stroke-linecap": "round" }, g);
+  mk("circle", { cx, cy, r: 5, fill: "#222" }, g);
+  T(g, cx, y + 148, "switch on DCV 10", { size: 12, w: 800, a: "middle", fill: "#222" });
+  const com = [x + 62, y + h - 22], pos = [x + 148, y + h - 22];
+  [[com, "COM", "#111"], [pos, "+", C.red]].forEach(([p, s, c]) => { mk("circle", { cx: p[0], cy: p[1], r: 9, fill: c, stroke: "#fff", "stroke-width": 2 }, g);
+    T(g, p[0] + 16, p[1] + 5, s, { size: 12, w: 800, fill: "#222" }); });
+  T(g, cx, y - 10, "your meter", { size: 13, w: 600, a: "middle" });
+  return { com, pos };
+}
+function arrowTo(g, pts, color, o = {}) {
+  const d = "M " + pts.map(p => p.join(" ")).join(" L ");
+  mk("path", { d, fill: "none", class: "halo", "stroke-width": (o.w || 4) + 4, "stroke-linejoin": "round" }, g);
+  mk("path", { d, fill: "none", stroke: color, "stroke-width": o.w || 4, "stroke-linejoin": "round", "stroke-dasharray": o.dash || "none" }, g);
+  const [a, b] = pts.slice(-2), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), L = 13, W = 7;
+  const p1 = [b[0] - L * Math.cos(ang) + W * Math.sin(ang), b[1] - L * Math.sin(ang) - W * Math.cos(ang)];
+  const p2 = [b[0] - L * Math.cos(ang) - W * Math.sin(ang), b[1] - L * Math.sin(ang) + W * Math.cos(ang)];
+  mk("path", { d: `M ${b[0]} ${b[1]} L ${p1[0]} ${p1[1]} L ${p2[0]} ${p2[1]} Z`, fill: color }, g);
+}
+function box(g, x, y, w, h, title, sub, fill, o = {}) {
+  R(g, x, y, w, h, fill, { rx: 10, stroke: o.stroke || "rgba(0,0,0,.25)", sw: o.sw ?? 1.5 });
+  T(g, x + 14, y + (sub ? 27 : h / 2 + 5), title, { size: 14.5, w: 700, fill: o.ink || "#16202c" });
+  if (sub) T(g, x + 14, y + 47, sub, { size: 12, w: 500, fill: o.sub || "#55606e" });
+}
+function xMark(g, [px, py]) {
+  mk("circle", { cx: px, cy: py, r: 15, fill: "none", stroke: C.red, "stroke-width": 3.5 }, g);
+  mk("path", { d: `M ${px - 8} ${py - 8} L ${px + 8} ${py + 8} M ${px + 8} ${py - 8} L ${px - 8} ${py + 8}`, stroke: C.red, "stroke-width": 3.5, "stroke-linecap": "round" }, g);
+}
+const GREY = "#9aa3ad";
+
+// The whole idea on one picture: two power paths, one shared ground
+function planDiagram() {
+  const s = svg(760, 404, "Two power paths with one shared ground"), g = s;
+  R(g, 10, 34, 740, 172, "#fbefe4", { rx: 12, stroke: "none" });
+  R(g, 10, 270, 740, 124, "#e6f0fa", { rx: 12, stroke: "none" });
+  T(g, 24, 24, "MOTOR SIDE: stays as it is", { size: 12.5, w: 800, fill: "#8a3d06" });
+  T(g, 24, 262, "ESP32 SIDE: new", { size: 12.5, w: 800, fill: "#1f5fbf" });
+  box(g, 24, 70, 170, 62, "Motor battery", "2 cells, on the robot now", "#fff");
+  box(g, 262, 70, 200, 62, "Motor Uno + shield", "battery into EXT_PWR", "#fff");
+  box(g, 540, 48, 196, 50, "4 motors", "", "#fff");
+  box(g, 540, 120, 196, 62, "Hub 5V", "servo + sensor", "#fff");
+  box(g, 24, 300, 170, 62, "ESP32 battery", "2 cells, new", "#fff", { stroke: "#1f5fbf", sw: 2.5 });
+  box(g, 262, 300, 200, 62, "Power Uno", "the spare, no shield", "#fff", { stroke: "#1f5fbf", sw: 2.5 });
+  box(g, 540, 300, 196, 62, "ESP32", "its own power, into VIN", "#fff", { stroke: "#1f5fbf", sw: 2.5 });
+  arrowTo(g, [[194, 101], [260, 101]], C.red);
+  arrowTo(g, [[462, 88], [500, 88], [500, 73], [538, 73]], "#7a7a7a");
+  arrowTo(g, [[462, 114], [500, 114], [500, 151], [538, 151]], C.red);
+  T(g, 468, 172, "SERVO_2 +", { size: 11, w: 700, a: "start", cls: "tm" });
+  arrowTo(g, [[194, 331], [260, 331]], C.red); T(g, 227, 322, "Vin", { size: 11.5, w: 700, a: "middle", cls: "tm" });
+  arrowTo(g, [[462, 331], [538, 331]], C.red); T(g, 500, 322, "5V", { size: 11.5, w: 700, a: "middle", cls: "tm" });
+  // shared ground
+  mk("line", { x1: 330, y1: 238, x2: 660, y2: 238, stroke: C.blk, "stroke-width": 4 }, g);
+  [[330, 132, 238], [660, 182, 238], [330, 300, 238], [660, 300, 238]].forEach(([x, y1, y2]) => mk("line", { x1: x, y1, x2: x, y2, stroke: C.blk, "stroke-width": 4 }, g));
+  [[330, 238], [660, 238]].forEach(([x, y]) => mk("circle", { cx: x, cy: y, r: 6, fill: C.blk }, g));
+  T(g, 495, 230, "GND: all joined by black wires", { size: 12.5, w: 700, a: "middle" });
+  return s;
+}
+// side view of the decks with the two new parts between the plates (front to the right)
+function sideView2() {
+  const s = svg(760, 340, "Side view with the new parts between the plates"), g = s;
+  [[150, 268], [570, 268]].forEach(([cx, cy]) => { mk("circle", { cx, cy, r: 48, fill: "#2b2b2b" }, g); mk("circle", { cx, cy, r: 21, fill: "#f4c430" }, g); });
+  R(g, 80, 210, 580, 10, "#cfdbe6", { rx: 3, stroke: "#8aa1b6" });
+  R(g, 80, 110, 610, 10, "#cfdbe6", { rx: 3, stroke: "#8aa1b6" });
+  [100, 640].forEach(x => R(g, x, 120, 8, 90, "#c9a227", { rx: 1, stroke: "#8a6d12" }));
+  R(g, 112, 224, 86, 26, "#f4c430", { rx: 5, stroke: "#a07d00" }); R(g, 532, 224, 86, 26, "#f4c430", { rx: 5, stroke: "#a07d00" });
+  T(g, 360, 300, "motors under the bottom plate", { size: 12, a: "middle", cls: "tm" });
+  T(g, 20, 168, "BACK", { size: 13, w: 800, cls: "tm" }); T(g, 744, 168, "FRONT", { size: 13, w: 800, a: "end", cls: "tm" });
+  // top plate, unchanged
+  R(g, 130, 86, 120, 24, "#1d5fa8", { rx: 3, stroke: "#123d6e" }); T(g, 190, 78, "motor Uno + shield", { size: 12, w: 700, a: "middle" });
+  R(g, 290, 92, 110, 12, "#1f3d8a", { rx: 3, stroke: "#0f2552" }); R(g, 330, 104, 30, 6, "#ddd", { rx: 2, stroke: "#999" });
+  T(g, 345, 78, "hub", { size: 12, w: 700, a: "middle" });
+  R(g, 445, 90, 70, 8, "#1c1c1c", { rx: 2 }); R(g, 465, 98, 30, 12, "#e9d7b8", { rx: 2, stroke: "#b49a6a" });
+  T(g, 480, 78, "ESP32", { size: 12, w: 700, a: "middle" });
+  R(g, 590, 80, 34, 30, "#2f6fd6", { rx: 3, stroke: "#1c4791" }); R(g, 600, 56, 12, 24, "#ddd", { rx: 2, stroke: "#999" });
+  R(g, 618, 48, 22, 42, "#1e88c7", { rx: 3, stroke: "#0f5a87" }); T(g, 650, 42, "servo + sensor", { size: 12, w: 700 });
+  // between the plates, back to front: motor battery, power Uno, ESP32 battery
+  R(g, 118, 172, 150, 38, "#3f6fb5", { rx: 6, stroke: "#1d3b66" }); T(g, 193, 196, "motor battery", { size: 12.5, w: 700, a: "middle", fill: "#fff" });
+  R(g, 298, 206, 124, 4, "#e9d7b8", { rx: 1, stroke: "none" });
+  R(g, 296, 194, 128, 12, C.uno, { rx: 3, stroke: "#0a5653" });
+  R(g, 306, 184, 30, 10, "#111", { rx: 1, stroke: "none" }); R(g, 384, 184, 30, 10, "#111", { rx: 1, stroke: "none" });
+  mk("path", { d: "M 316 184 C 316 150, 330 140, 340 120", fill: "none", stroke: C.red, "stroke-width": 3.5 }, g);
+  mk("path", { d: "M 326 184 C 326 156, 344 146, 356 120", fill: "none", stroke: C.blk, "stroke-width": 3.5 }, g);
+  T(g, 392, 162, "power Uno", { size: 12.5, w: 700, a: "middle" });
+  R(g, 462, 172, 150, 38, "#7b3fb5", { rx: 6, stroke: "#4a2370" }); T(g, 537, 196, "ESP32 battery", { size: 12.5, w: 700, a: "middle", fill: "#fff" });
+  mk("path", { d: "M 462 184 C 440 184, 420 176, 404 186", fill: "none", stroke: C.red, "stroke-width": 3 }, g);
+  mk("path", { d: "M 462 198 C 440 198, 420 190, 396 188", fill: "none", stroke: C.blk, "stroke-width": 3 }, g);
+  [[296, 184, 128, 26], [462, 172, 150, 38]].forEach(([x, y, w, h]) => R(g, x - 4, y - 4, w + 8, h + 8, "none", { rx: 8, stroke: "#e0a800", sw: 3 }));
+  T(g, 380, 334, "Yellow outline = the two new parts. The two wires from the power Uno go up through a slot beside the hub.", { size: 12, a: "middle", cls: "tm" });
+  return s;
+}
+// hub, ESP32 and power Uno sit in the same place in steps 6 and 7
+function trio(g, hubHl, espHl, unoHl) {
+  const H = hub(g, 20, 40, hubHl), E = esp(g, 470, 30, espHl), U = unoBare(g, 168, 570, unoHl);
+  // ESP32 battery leads, already in from step 3
+  wire(g, [[U.VIN[0], 520], U.VIN], GREY, { w: 4 }); wire(g, [[U.G1[0], 520], U.G1], GREY, { w: 4 });
+  T(g, U.VIN[0] - 12, 528, "ESP32 battery (step 3)", { size: 12, w: 600, a: "end", cls: "tm" });
+  return { H, E, U };
+}
+const trioNote = (g, h) => T(g, 380, h - 8, "Grey = wires already in place. Yellow rings = where this step's wire goes.", { size: 12.5, a: "middle", cls: "tm" });
+
+// ---------------------------------------------------------------- the steps
+const STEPS = [
+{
+  id: "plan", title: "The plan: give the ESP32 its own battery", short: "The plan",
+  lede: "The motors keep their battery. The ESP32 gets the second battery, through the spare Uno, so the motors and the servo can no longer pull its power down. All grounds stay joined, so the command wire and the sensor keep working.",
+  draw: planDiagram,
+  table: [["Moved", "The ESP32 VIN wire: out of the hub, into the power Uno's 5V socket."],
+    ["Added", "The ESP32 battery, into the power Uno: red into Vin, black into GND."],
+    ["Added", "One black wire from the power Uno's GND to a hub GND socket."],
+    ["Swapped", "The jammed servo for the spare one, with the same three wires."],
+    ["Same", "Motors, motor battery, motor Uno + shield, the yellow command wire, the sensor, and both hub feed wires from SERVO_2."]],
+  body: () => `<div class="callout ok"><b>No reflash needed.</b> Nothing in the firmware changes for this, so nothing has to be flashed again.</div>`
+},
+{
+  id: "parts", title: "What you need", short: "Parts",
+  lede: "All from your spares. Work with both batteries switched off until the last step.",
+  body: () => `<div class="cols">
+    <div class="card"><h2>Parts</h2><ul class="plain">
+      <li>The spare Uno, on its own (no shield on it). This is the <b>power Uno</b>.</li>
+      <li>The second 2-cell battery holder with 2 charged cells. This is the <b>ESP32 battery</b>.</li>
+      <li>The spare servo.</li>
+      <li>1 black male–male jumper.</li>
+      <li>Double-sided foam tape or zip ties, and some electrical tape.</li>
+    </ul></div>
+    <div class="card"><h2>Tools</h2><ul class="plain">
+      <li>Your meter.</li>
+      <li>Soldering iron, only to tin the battery wire ends.</li>
+      <li>Small screwdriver for the servo horn screw.</li>
+    </ul></div>
+  </div>
+  <div class="callout warn"><b>Label the batteries now.</b> A tape flag saying <b>MOTORS</b> on the holder already on the robot, and <b>ESP32</b> on the new one. From here on the steps use those names.</div>`
+},
+{
+  id: "packtest", title: "Test the ESP32 battery", short: "Test the battery",
+  lede: "One meter reading proves the cells are charged and shows which wire is plus, before anything is connected.",
+  draw: () => { const s = svg(760, 380, "Test the ESP32 battery"), g = s;
+    const B = pack(g, 60, 50, "ESP32 battery (the new holder)"), M = meter(g, 490, 40, 7.8);
+    wire(g, [M.pos, [M.pos[0], 300], [B.red[0], 300], B.red], C.red, { w: 4.5 });
+    wire(g, [M.com, [M.com[0], 270], [B.blk[0], 270], B.blk], C.blk, { w: 4.5 });
+    T(g, 380, 350, "Needle near 7 to 8 on the black 0–10 scale: charged, and the red wire is plus.", { size: 13, w: 600, a: "middle" });
+    return s; },
+  conns: [[C.red, "Meter red probe", "the holder's red wire (bare end)"], [C.blk, "Meter black probe", "the holder's black wire"]],
+  tips: ["Meter switch on DCV 10. Read the black 0–10 scale.",
+    "Switch the holder on for the reading, then off again.",
+    "Needle below 7: charge or swap the cells first.",
+    "Needle tries to go left of 0: the wire colours are swapped inside the holder. Put a tape flag saying + on the wire that touches the red probe."],
+  body: () => `<div class="callout ok"><b>Needle near 7–8?</b> Switch the holder off and go on.</div>`
+},
+{
+  id: "packuno", title: "Connect the battery to the power Uno", short: "Battery to Uno",
+  lede: "Two wires into the power Uno's power header: red into Vin, black into the GND next to it. Vin is the socket at the end next to A0, farthest from the USB socket.",
+  draw: () => { const s = svg(760, 580, "ESP32 battery into the power Uno"), g = s;
+    const B = pack(g, 250, 40, "ESP32 battery"), U = unoBare(g, 140, 310, ["VIN", "G1"]);
+    wire(g, [B.red, U.VIN], C.red, { w: 5 });
+    wire(g, [B.blk, [B.blk[0], 250], [U.G1[0], 250], U.G1], C.blk, { w: 5 });
+    T(g, 380, 574, "Battery switch off while you do this.", { size: 12.5, a: "middle", cls: "tm" });
+    return s; },
+  conns: [[C.red, "ESP32 battery red wire", "power Uno socket Vin"], [C.blk, "ESP32 battery black wire", "power Uno socket GND, the one next to Vin"]],
+  tips: ["Twist each bare wire end tight and tin it with a little solder so it is stiff, then push it into its socket.",
+    "Tape both wires to the edge of the board so they can't pull out.",
+    "If you have a cable with a round plug that fits the power Uno's round jack, you can use that instead of the two sockets."],
+  warn: "Red into GND and black into Vin can kill the Uno. Check the colours twice before you push them in."
+},
+{
+  id: "unotest", title: "Test the power Uno", short: "Test the power Uno",
+  lede: "Switch the ESP32 battery on. The power Uno's ON light comes on. One meter reading then proves its 5V socket is good.",
+  draw: () => { const s = svg(760, 556, "Test the power Uno"), g = s;
+    const M = meter(g, 520, 30, 5), U = unoBare(g, 40, 290, ["V5", "G2", "ON"]);
+    wire(g, [[U.VIN[0], 190], U.VIN], GREY, { w: 4 }); wire(g, [[U.G1[0], 190], U.G1], GREY, { w: 4 });
+    T(g, (U.VIN[0] + U.G1[0]) / 2, 180, "ESP32 battery", { size: 12, w: 600, a: "middle", cls: "tm" });
+    wire(g, [M.pos, [M.pos[0], 254], [U.V5[0], 254], U.V5], C.red, { w: 4.5 });
+    wire(g, [M.com, [M.com[0], 244], [U.G2[0], 244], U.G2], C.blk, { w: 4.5 });
+    return s; },
+  conns: [[C.red, "Meter red probe", "power Uno socket 5V"], [C.blk, "Meter black probe", "power Uno socket GND, the free one"]],
+  tips: ["Meter on DCV 10, black 0–10 scale. Push the probe tips into the sockets.",
+    "No ON light, or the needle stays near 0: switch off and check that red is in Vin, black is in GND, and the holder switch is on.",
+    "The power Uno needs no program and no USB cable. Whatever program is on it does no harm."],
+  body: () => `<div class="callout ok"><b>Needle at 5?</b> Switch the ESP32 battery off and go on.</div>`
+},
+{
+  id: "mount", title: "Mount the power Uno and the ESP32 battery", short: "Mount them",
+  lede: "Both go between the plates, in front of the motor battery: the power Uno in the middle, the ESP32 battery ahead of it, near the front.",
+  draw: sideView2,
+  tips: ["Stick each one down with double-sided foam tape, or a zip tie through two plate slots, so nothing slides when the robot turns.",
+    "Lay the power Uno flat, sockets up, on foam tape so no pin under it touches the plate.",
+    "Keep the ESP32 battery's switch where your finger can reach it from the side.",
+    "The power Uno's next two wires go up through a slot beside the hub. Use the nearest slot or gap.",
+    "No room for the power Uno with wires plugged in? Stand it on its long edge against a standoff, sockets on top, and tape it there."]
+},
+{
+  id: "vin", title: "Move the ESP32's power wire", short: "Move ESP32 power",
+  lede: "This is the only wire that moves. Its female end stays on the ESP32's VIN pin. Pull its other end out of the hub and push it into the power Uno's 5V socket.",
+  draw: () => { const h = 870, s = svg(760, h, "Move the ESP32 VIN wire"), g = s;
+    const { H, E, U } = trio(g, [], ["LVIN"], ["V5"]);
+    xMark(g, H.pw.V5); tag(g, H.pw.V5[0] + 30, 452, "old spot: pull it out", C.red);
+    wire(g, [E.LVIN, [U.V5[0], E.LVIN[1]], U.V5], C.red, { w: 5 });
+    tag(g, U.V5[0] + 100, 520, "new spot: power Uno 5V", C.red);
+    trioNote(g, h); return s; },
+  conns: [[C.red, "ESP32 pin VIN (female end stays)", "power Uno socket 5V (male end moves here)"]],
+  tips: ["Before: this wire went into the hub's bottom socket printed 5V.",
+    "After: the hub's 5V sockets hold only the red feed from SERVO_2 +, the sensor's VCC and the servo's red wire.",
+    "Nothing else goes into the power Uno's 5V socket."],
+  warn: "Same rule as before: pull this wire out whenever the ESP32 is plugged into the laptop by USB."
+},
+{
+  id: "gnd", title: "Join the grounds (1 new wire)", short: "Join grounds",
+  lede: "The two batteries must share one ground, or the command wire and the sensor stop working. One black wire does it.",
+  draw: () => { const h = 870, s = svg(760, h, "Join the grounds"), g = s;
+    const { H, E, U } = trio(g, ["G4"], [], ["G2"]);
+    wire(g, [E.LVIN, [U.V5[0], E.LVIN[1]], U.V5], GREY, { w: 4 });
+    wire(g, [U.G2, [U.G2[0], H.sG[4][1]], H.sG[4]], C.blk, { w: 5 });
+    trioNote(g, h); return s; },
+  conns: [[C.blk, "Power Uno socket GND, the free one", "hub: any free GND socket. Male–male jumper."]],
+  tips: ["Keep the black feed wire from SERVO_2 − to the hub. It joins the motor side to the hub; this new wire joins the power Uno.",
+    "The ESP32's own GND wire to the hub stays as it is.",
+    "The drawing uses the bottom GND socket on the hub's right edge. Any free GND socket works."]
+},
+{
+  id: "servo", title: "Swap in the spare servo", short: "Spare servo",
+  lede: "The old servo's gears are jammed. The new one takes the same three wires and the same place in the front cut-out.",
+  draw: () => { const h = 620, s = svg(760, h, "Spare servo"), g = s;
+    const H = hub(g, 20, 120, ["V2", "G3"]); const E = esp(g, 450, 104, ["RD23"]); const S = servo(g, 500, 24, true);
+    wire(g, [S.orange, [446, S.orange[1]], [446, 3], [640, 3], [640, E.RD23[1]], E.RD23], C.org, { w: 5 });
+    wire(g, [S.red, [330, S.red[1]], [330, H.s5[2][1]], H.s5[2]], C.red, { w: 5 });
+    wire(g, [S.brown, [345, S.brown[1]], [345, H.sG[3][1]], H.sG[3]], C.brn, { w: 5 });
+    T(g, 380, h - 10, "Grey = the hub's two feed wires from SERVO_2. Yellow rings = where the servo's wires go (same as before).", { size: 12.5, a: "middle", cls: "tm" });
+    return s; },
+  conns: [[C.org, "Servo orange", "ESP32 pin D23"], [C.red, "Servo red", "hub: a 5V socket"], [C.brn, "Servo brown", "hub: a GND socket"]],
+  tips: ["Pull the three jumpers out of the old servo's plug and push them into the new one, same colours.",
+    "Take the sensor off the old horn and fit the new servo in the front cut-out.",
+    "Centre it before the sensor goes on: fit the horn loosely, turn it gently all the way one way, then all the way the other, then stop halfway. Pull the horn off and push it back on pointing straight forward.",
+    "Stick the sensor to the horn, eyes forward, and leave a loose loop in its four wires."]
+},
+{
+  id: "poweron", title: "Check, then power on", short: "Check and power on",
+  lede: "Both batteries off for the checks. Then switch on the MOTORS battery first and the ESP32 battery second.",
+  body: () => `
+  <div class="cols">
+    <div class="card"><h2>Check before power</h2><ul class="plain">
+      <li>The ESP32 VIN wire goes into the power Uno's 5V socket, and nothing else does.</li>
+      <li>ESP32 battery: red in the power Uno's Vin, black in the GND next to it.</li>
+      <li>The new black wire runs from the power Uno's other GND to the hub.</li>
+      <li>The black feed wire from SERVO_2 − to the hub is still in.</li>
+      <li>MOTORS battery unchanged: into EXT_PWR, PWR jumper on.</li>
+      <li>The ESP32 is not plugged into the laptop.</li>
+    </ul></div>
+    <div class="card"><h2>Power on, in this order</h2><ol class="plain">
+      <li>Robot on a box, wheels in the air.</li>
+      <li>On the laptop (on your Wi-Fi), in <code>gridmap_latest/gridmap</code>, run <code>.venv/bin/python -m gridmap robot</code>.</li>
+      <li>Switch on the <b>MOTORS</b> battery. The shield's light comes on.</li>
+      <li>Switch on the <b>ESP32</b> battery. The power Uno's ON light and the ESP32's red light come on, and the servo starts sweeping.</li>
+      <li>The ESP32's blue light blinks fast while it looks for Wi-Fi (about 30 s, it tries your phone hotspot first), then stays on once it finds the laptop.</li>
+      <li>The dashboard shows the robot connected. On Live control, hold forward: all four wheels turn.</li>
+    </ol></div>
+  </div>
+  <div class="callout warn"><b>Power off the other way round:</b> ESP32 battery first, then MOTORS. Don't leave the ESP32 battery on by itself for long, because the command wire would then try to power the switched-off motor Uno.</div>
+  <div class="callout bad"><b>Switch off and tell Claude if:</b> the ESP32 still restarts (its blue light goes back to blinking fast), the power Uno's 5 V regulator (the small black part beside the round jack) is too hot to keep a finger on after 5 minutes, a wheel turns backwards (a one-line fix), or M2 still doesn't turn.</div>`
+},
+];
+
+// ---------------------------------------------------------------- page
+const DONE_KEY = "gridmap-twobatt-done";
+let done = {};
+try { done = JSON.parse(localStorage.getItem(DONE_KEY) || "{}") || {}; } catch (e) { done = {}; }
+const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify(done)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let cur = 0;
+function navList() {
+  const ol = document.getElementById("steps"), sel = document.getElementById("msel");
+  ol.innerHTML = STEPS.map((s, i) => `<li><button type="button" data-i="${i}" class="${i === cur ? "on" : ""} ${done[s.id] ? "done" : ""}" ${i === cur ? 'aria-current="step"' : ""}>
+    <span class="num">${done[s.id] ? "✓" : i}</span><span>${esc(s.short)}</span></button></li>`).join("");
+  ol.querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+  sel.innerHTML = STEPS.map((s, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${i}. ${esc(s.short)}${done[s.id] ? " ✓" : ""}</option>`).join("");
+  const n = STEPS.filter(s => done[s.id]).length;
+  document.getElementById("prog-t").textContent = `${n} of ${STEPS.length} steps ticked`;
+  document.getElementById("prog-b").style.transform = `scaleX(${n / STEPS.length})`;
+  document.getElementById("mprog").textContent = `${n}/${STEPS.length} done`;
+}
+document.getElementById("msel").onchange = e => go(+e.target.value);
+function render() {
+  const s = STEPS[cur], page = document.getElementById("page");
+  let h = `<div><div class="eyebrow">Step ${cur} of ${STEPS.length - 1}</div><h1>${esc(s.title)}</h1><p class="lede">${esc(s.lede)}</p></div>`;
+  if (s.draw) h += `<div class="figure" id="fig"></div>`;
+  if (s.conns || s.tips) {
+    h += `<div class="cols">`;
+    if (s.conns) h += `<div class="card"><h2>Connect</h2><ol class="conn">${s.conns.map(([c, a, b]) =>
+      `<li><span class="sw" style="background:${c}"></span><span><span class="from">${esc(a)}</span><span class="arrow">→</span>${esc(b)}</span></li>`).join("")}</ol></div>`;
+    if (s.tips) h += `<div class="card"><h2>Good to know</h2><ul class="plain">${s.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+    h += `</div>`;
+  }
+  if (s.table) h += `<div class="card"><table class="pins"><tbody>${s.table.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>`;
+  if (s.warn) h += `<div class="callout warn"><b>Careful:</b> ${esc(s.warn)}</div>`;
+  if (s.body) h += s.body();
+  h += `<div class="nav"><button type="button" class="btn" id="prev" ${cur === 0 ? "disabled" : ""}>Previous</button>
+    <button type="button" class="btn primary" id="next" ${cur === STEPS.length - 1 ? "disabled" : ""}>Next step</button>
+    <label class="check"><input type="checkbox" id="donebox" ${done[s.id] ? "checked" : ""}> I've done this step</label></div>`;
+  page.innerHTML = h;
+  if (s.draw) document.getElementById("fig").appendChild(s.draw());
+  document.getElementById("prev").onclick = () => go(cur - 1);
+  document.getElementById("next").onclick = () => go(cur + 1);
+  document.getElementById("donebox").onchange = e => { done[s.id] = e.target.checked; saveDone(); navList(); };
+  navList();
+}
+function go(i, fromHash) {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  if (!fromHash) { try { history.replaceState(null, "", "#" + STEPS[cur].id); } catch (e) { location.hash = STEPS[cur].id; } }
+  render(); window.scrollTo(0, 0);
+}
+function fromHash() { const id = location.hash.replace("#", ""); const i = STEPS.findIndex(s => s.id === id); return i < 0 ? 0 : i; }
+window.addEventListener("hashchange", () => go(fromHash(), true));
+go(fromHash(), true);
+</script>

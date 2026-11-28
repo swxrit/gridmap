@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Servo tester</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  :root {
+    --ink: #16202c; --muted: #55606e; --soft: #3a4553;
+    --line: #dfe3e8; --line2: #eef0f3; --bg: #f6f7f9; --card: #ffffff;
+    --blue: #1f5fbf; --blue-d: #174a96; --blue-bg: #e6f0fc;
+    --amber: #c2570c; --amber-bg: #fdf0e3;
+    --green: #1c7c4a; --green-bg: #e4f4ea; --red: #b42318; --red-bg: #fdecea;
+    --nav: #16202c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 15px/1.5 Inter, "Helvetica Neue", Arial, sans-serif; }
+  h1, h2, .num { font-family: "Space Grotesk", Inter, sans-serif; }
+  header { background: var(--nav); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
+  header .sub { color: #c7d0db; font-size: 13px; }
+  header .grow { flex: 1; }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 900px) { main { grid-template-columns: 1fr 1fr; } .wide { grid-column: 1 / -1; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .card h2 { margin: 0 0 4px; font-size: 17px; }
+  .card p.hint { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: 500 14px Inter, sans-serif; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+           padding: 9px 14px; cursor: pointer; min-height: 40px; }
+  button:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--blue-d); color: #fff; }
+  button.stop { border-color: var(--red); color: var(--red); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--blue-bg); outline-offset: 1px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 500;
+          background: #2a3644; color: #e7ecf2; }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #8793a1; }
+  .pill.ok::before { background: #3ccf7f; } .pill.busy::before { background: #f0a24a; } .pill.err::before { background: #f06a5f; }
+  .angle { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 6px; }
+  .angle .num { font-size: 40px; font-weight: 600; line-height: 1; }
+  .angle .lbl { color: var(--muted); font-size: 13px; }
+  input[type=range] { width: 100%; accent-color: var(--blue); height: 28px; margin: 6px 0 10px; }
+  .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: -8px; margin-bottom: 12px; }
+  .live { margin-top: 12px; font-size: 13.5px; color: var(--soft); min-height: 1.5em; }
+  .live b { font-family: "Space Grotesk", sans-serif; }
+  .progress { height: 8px; background: var(--line2); border-radius: 99px; overflow: hidden; margin: 12px 0 6px; }
+  .progress > div { height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+  .stepline { font-size: 13.5px; color: var(--muted); min-height: 1.5em; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .g2 { background: var(--green-bg); color: var(--green); } .g1 { background: var(--amber-bg); color: var(--amber); } .g0 { background: var(--red-bg); color: var(--red); }
+  .best { background: var(--blue-bg); color: var(--blue); }
+  .note { color: var(--muted); font-size: 13px; }
+  .verdict { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; font-weight: 500; }
+  .checks label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--line2); cursor: pointer; }
+  .checks input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--blue); flex: none; }
+  .checks small { display: block; color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+  .field input { font: 15px Inter, sans-serif; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+  details summary { cursor: pointer; font-weight: 600; }
+  pre { background: #0f1720; color: #cfe3ff; padding: 12px; border-radius: 8px; max-height: 260px; overflow: auto; font-size: 12.5px; margin: 10px 0 0; }
+  .banner { grid-column: 1 / -1; background: var(--amber-bg); color: var(--amber); border: 1px solid #f3cfa9; border-radius: 10px; padding: 12px 16px; display: none; }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>GRIDMAP servo tester</h1>
+    <div class="sub">Uno on USB · servo orange → D6, red → 5V, brown → GND</div>
+  </div>
+  <div class="grow"></div>
+  <span class="pill" id="status">Not connected</span>
+  <button class="primary" id="b-connect">Connect to the Uno</button>
+</header>
+
+<main>
+  <div class="banner" id="no-serial">This page needs Chrome or Edge on the Mac (it talks to the Uno through Web Serial). Safari and Firefox can't.</div>
+
+  <section class="card">
+    <h2>Move it</h2>
+    <p class="hint">90° is straight ahead on the robot. Fit the horn with the sensor facing forward at 90°.</p>
+    <div class="angle"><span class="num" id="angle">90°</span><span class="lbl" id="angle-lbl">centre</span></div>
+    <input type="range" id="slider" min="0" max="180" step="1" value="90" aria-label="Servo angle">
+    <div class="ticks"><span>0°</span><span>45°</span><span>90°</span><span>135°</span><span>180°</span></div>
+    <div class="row">
+      <button data-a="0">0°</button><button data-a="45">45°</button><button data-a="90" class="primary">Centre 90°</button>
+      <button data-a="135">135°</button><button data-a="180">180°</button>
+      <button id="b-off" title="Stop sending pulses so the servo goes limp">Limp</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Watch it run</h2>
+    <p class="hint">Look and listen: it should move smoothly, stop cleanly, and stay quiet when it holds.</p>
+    <div class="row">
+      <button id="b-robot">Robot sweep · 30 s</button>
+      <button id="b-smooth">Slow sweep × 2</button>
+      <button id="b-stop" class="stop">Stop</button>
+    </div>
+    <div class="live" id="live">The robot sweep is the real pattern: 15° steps, one every 60 ms, 0° to 180° and back.</div>
+  </section>
+
+  <section class="card">
+    <h2>Automatic health test</h2>
+    <p class="hint">About 25 seconds. It moves the servo through a fixed routine and measures how hard it works,
+      from how much it pulls the Uno's 5 V down.</p>
+    <div class="field"><label for="name">Name this servo (so you can compare)</label>
+      <input id="name" placeholder="e.g. Servo 1, blue SG90" maxlength="40"></div>
+    <div class="row">
+      <button class="primary" id="b-test">Run health test</button>
+      <button id="b-stop2" class="stop">Stop</button>
+    </div>
+    <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+    <div class="stepline" id="stepline">Not run yet.</div>
+    <div id="result"></div>
+  </section>
+
+  <section class="card">
+    <h2>Your checks</h2>
+    <p class="hint">Things the Uno can't measure. Tick what's true for this servo, then save it to the comparison.</p>
+    <div class="checks" id="checks">
+      <label><input type="checkbox" data-c="smooth"><span>Moves smoothly in the slow sweep<small>No jerks, skips or stalls</small></span></label>
+      <label><input type="checkbox" data-c="quiet"><span>Quiet when holding still<small>No buzzing or humming at 90°</small></span></label>
+      <label><input type="checkbox" data-c="ends"><span>Reaches 0° and 180° cleanly<small>No grinding or clicking at the ends</small></span></label>
+      <label><input type="checkbox" data-c="tight"><span>No wobble in the horn<small>Wiggle the horn gently by hand: it shouldn't have play</small></span></label>
+      <label><input type="checkbox" data-c="centre"><span>Comes back to the same spot at 90°<small>Press 0°, then Centre, then 180°, then Centre</small></span></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="b-save" disabled>Save to comparison</button>
+      <span class="note" id="save-note">Run the health test first.</span>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>Compare your servos</h2>
+    <p class="hint">Best first. Test every servo the same way, on the same USB cable and port, so the numbers are fair.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Servo</th><th class="num">Score</th><th>Speed</th><th>Holding</th><th>End stops</th><th>Effort</th><th>Checks</th><th></th></tr></thead>
+        <tbody id="cmp"><tr><td colspan="8" class="note">No servos saved yet.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="b-clear">Clear the comparison</button></div>
+  </section>
+
+  <section class="card wide">
+    <details>
+      <summary>How the scores work, and the raw log</summary>
+      <p class="note">The Uno measures its own 5 V supply many thousand times a second. When the servo pulls current, the supply dips.
+        <b>Speed</b>: time for a 90° move. The robot gives each 15° step 45 ms, so under 270 ms keeps up.
+        <b>Holding</b>: extra pull while standing still. A worn servo hunts back and forth and buzzes.
+        <b>End stops</b>: extra pull at 0° and 180°. A servo pushing against its stop gets hot and wastes battery.
+        <b>Effort</b>: average dip during the 10 s robot sweep. Lower means less load on the robot's 5 V.
+        Score = 60 from the four measurements + 40 from your five checks.
+        The volts are estimates (the Uno's reference can be off by up to ~10 %), so compare servos with each other, not with a datasheet.
+        Swapping servos: press <b>Limp</b>, swap the plug, then press <b>Centre 90°</b>. If the Uno restarts when you plug one in, that's normal.</p>
+      <pre id="log"></pre>
+    </details>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder();
+let port = null, writer = null, reader = null, piping = null, closing = false;
+let ready = false, busy = null, testing = false, lastResult = null;
+const logLines = [];
+
+function log(t) { logLines.push(t); if (logLines.length > 300) logLines.shift(); $("log").textContent = logLines.join("\n"); }
+function status(text, kind) { const s = $("status"); s.textContent = text; s.className = "pill " + (kind || ""); }
+
+function setBusy(kind) {
+  busy = kind;
+  const idle = ready && !kind;
+  ["b-robot", "b-smooth", "b-test"].forEach(id => $(id).disabled = !idle);
+  document.querySelectorAll("[data-a]").forEach(b => b.disabled = !ready);
+  $("slider").disabled = !ready; $("b-off").disabled = !ready;
+  $("b-stop").disabled = $("b-stop2").disabled = !kind;
+  if (!port) status("Not connected");
+  else if (!ready) status("Connected · waiting for the tester…", "busy");
+  else status(kind ? kind : "Connected · ready", kind ? "busy" : "ok");
+}
+
+async function send(cmd) {
+  if (!writer) return;
+  log("> " + cmd);
+  try { await writer.write(enc.encode(cmd + "\n")); } catch (e) { log("! write failed: " + e.message); }
+}
+
+async function connect() {
+  if (!("serial" in navigator)) { $("no-serial").style.display = "block"; return; }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+  } catch (e) { port = null; log("! " + e.message); setBusy(null); return; }
+  writer = port.writable.getWriter();
+  ready = false; setBusy(null);
+  $("b-connect").textContent = "Disconnect";
+  readLoop();
+}
+
+async function disconnect() {
+  if (closing) return;
+  closing = true;
+  // the port only closes once its streams are released: stop reading first
+  try { if (reader) await reader.cancel(); } catch (e) {}
+  try { if (piping) await piping; } catch (e) {}
+  try { if (writer) writer.releaseLock(); } catch (e) {}
+  try { if (port) await port.close(); } catch (e) {}
+  port = null; writer = null; reader = null; piping = null; ready = false; testing = false;
+  $("b-connect").textContent = "Connect to the Uno";
+  closing = false;
+  setBusy(null);
+}
+
+async function readLoop() {
+  const dec = new TextDecoderStream();
+  piping = port.readable.pipeTo(dec.writable).catch(() => {});
+  reader = dec.readable.getReader();
+  let buf = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i).replace(/\r$/, ""); buf = buf.slice(i + 1); if (l) onLine(l); }
+    }
+  } catch (e) { log("! " + e.message); }
+  finally { if (port && !closing) disconnect(); }
+}
+
+function showAngle(a) {
+  $("angle").textContent = a + "°";
+  $("angle-lbl").textContent = a == 90 ? "centre" : a < 90 ? (90 - a) + "° one way" : (a - 90) + "° the other way";
+}
+
+function onLine(l) {
+  log("< " + l);
+  if (l.includes("SERVO TESTER READY")) {
+    if (testing) { testing = false; failRestart(); }
+    ready = true; setBusy(null); showAngle(90); $("slider").value = 90;
+    return;
+  }
+  let m;
+  if ((m = l.match(/^AT (\d+)/))) { showAngle(+m[1]); return; }
+  if ((m = l.match(/^STEP (\d)\/8 (.*)/))) {
+    $("bar").style.width = ((+m[1] - 1) / 8 * 100) + "%";
+    $("stepline").textContent = `Step ${m[1]} of 8 · ${m[2]}`;
+    return;
+  }
+  if ((m = l.match(/^SWEEP t=(\d+) min=(\d+) avg=(\d+)/))) {
+    $("live").innerHTML = `Robot sweep · ${m[1]} s · supply average <b>${(m[3] / 1000).toFixed(2)} V</b>, lowest dip <b>${(m[2] / 1000).toFixed(2)} V</b>`;
+    return;
+  }
+  if (/^ROBOT (done|stopped)/.test(l) || /^SMOOTH (done|stopped)/.test(l)) {
+    if (l.startsWith("ROBOT")) {
+      const mm = l.match(/min=(\d+) avg=(\d+)/);
+      if (mm) $("live").innerHTML = `Robot sweep ${l.includes("stopped") ? "stopped" : "finished"} · supply average <b>${(mm[2] / 1000).toFixed(2)} V</b>, lowest dip <b>${(mm[1] / 1000).toFixed(2)} V</b>`;
+    } else $("live").textContent = l.includes("stopped") ? "Slow sweep stopped." : "Slow sweep finished. Did it move smoothly the whole way?";
+    showAngle(90); $("slider").value = 90; setBusy(null); return;
+  }
+  if (l.startsWith("TEST stopped")) { testing = false; $("stepline").textContent = "Stopped."; $("bar").style.width = "0"; setBusy(null); return; }
+  if (l.startsWith("RESULT")) {
+    const r = {}; l.slice(7).split(" ").forEach(kv => { const [k, v] = kv.split("="); if (k) r[k] = +v; });
+    testing = false; $("bar").style.width = "100%"; $("stepline").textContent = "Done.";
+    showAngle(90); $("slider").value = 90;
+    lastResult = evaluate(r); renderResult(lastResult); setBusy(null);
+    $("b-save").disabled = false; $("save-note").textContent = "Tick your checks, then save.";
+    return;
+  }
+  if (l.startsWith("HOLD") || l.startsWith("OFF")) { setBusy(null); if (l.startsWith("OFF")) $("angle-lbl").textContent = "limp (no pulses)"; }
+}
+
+function failRestart() {
+  lastResult = { restarted: true, score: 5, items: [], verdict: "The Uno restarted during the test: this servo pulled so much current that the USB supply collapsed. Don't use it." };
+  renderResult(lastResult);
+  $("stepline").textContent = "The Uno restarted mid-test.";
+  $("b-save").disabled = false;
+}
+
+const GRADE = ["Bad", "OK", "Good"];
+function evaluate(r) {
+  const move90 = Math.round((r.moveA + r.moveB) / 2);
+  const moved = r.sagA >= 150 || r.sagB >= 150;
+  const stuck = r.moveA >= 1150 || r.moveB >= 1150 || r.full >= 1450;
+  const hold = r.base - r.hold;
+  const ends = Math.max(r.strain0, r.strain180);
+  const effort = r.base - r.sweepAvg;
+  const items = [
+    { k: "speed", label: "Speed (90° move)", value: moved ? (stuck ? "never settled" : move90 + " ms") : "no movement",
+      g: !moved || stuck ? 0 : move90 <= 270 ? 2 : move90 <= 400 ? 1 : 0,
+      why: !moved ? "It barely drew current, so it may not be turning at all." : stuck ? "It kept pulling current long after the move: stalling, or fighting something." :
+           move90 <= 270 ? "Fast enough for the robot's 15° every 60 ms." : "Slower than the robot's sweep: readings get taken while it's still moving." },
+    { k: "hold", label: "Holding still", value: Math.max(0, hold) + " mV",
+      g: hold <= 45 ? 2 : hold <= 110 ? 1 : 0,
+      why: hold <= 45 ? "Quiet hold." : "It keeps correcting itself while it should be still (worn or noisy)." },
+    { k: "ends", label: "End stops (0° / 180°)", value: `${Math.max(0, r.strain0)} / ${Math.max(0, r.strain180)} mV`,
+      g: ends <= 45 ? 2 : ends <= 110 ? 1 : 0,
+      why: ends <= 45 ? "Relaxed at both ends." : `Pushing against its stop at ${r.strain0 >= r.strain180 ? "0°" : "180°"}: it heats up and wastes battery on the robot.` },
+    { k: "effort", label: "Effort in the robot sweep", value: Math.max(0, effort) + " mV",
+      g: effort <= 250 ? 2 : effort <= 400 ? 1 : 0,
+      why: "Average supply dip while sweeping like the robot. Lower means less load on the 5 V." },
+  ];
+  const auto = items.reduce((s, i) => s + i.g, 0) * 7.5;
+  return { raw: r, items, auto, moved, stuck,
+           peak: Math.max(r.sagA, r.sagB, r.sagFull), sweepMin: r.sweepMin };
+}
+
+function checksDone() { return [...document.querySelectorAll("#checks input")].filter(c => c.checked).length; }
+
+function scoreOf(res) {
+  if (res.restarted) return 5;
+  let s = Math.round(res.auto + checksDone() * 8);
+  if (!res.moved || res.stuck) s = Math.min(s, 20);
+  return s;
+}
+
+function verdictOf(s, res) {
+  if (res.restarted) return ["g0", res.verdict];
+  if (!res.moved) return ["g0", "It doesn't seem to move. Check the wiring, or this servo is dead."];
+  if (res.stuck) return ["g0", "It stalls or fights something. Don't use it."];
+  if (s >= 80) return ["g2", "Good choice for the robot."];
+  if (s >= 60) return ["g1", "Usable, but compare it with your other servos."];
+  return ["g0", "Avoid this one for the evaluation."];
+}
+
+function renderResult(res) {
+  if (res.restarted) { $("result").innerHTML = `<div class="verdict g0">${res.verdict}</div>`; return; }
+  const rows = res.items.map(i => `<tr><td>${i.label}</td><td class="num">${i.value}</td><td><span class="chip g${i.g}">${GRADE[i.g]}</span></td><td class="note">${i.why}</td></tr>`).join("");
+  const s = scoreOf(res), [cls, text] = verdictOf(s, res);
+  $("result").innerHTML = `<table style="margin-top:12px"><thead><tr><th>Measure</th><th class="num">Result</th><th></th><th>What it means</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note" style="margin:10px 0 0">Biggest supply dip when it starts moving: ${(res.peak / 1000).toFixed(2)} V below normal (every servo dips; the comparison is what matters).</p>
+    <div class="verdict ${cls}" id="verdict">Score <b class="num">${s}</b>/100 so far (with ${checksDone()} of 5 checks ticked) · ${text}</div>`;
+}
+
+document.querySelectorAll("#checks input").forEach(c => c.addEventListener("change", () => { if (lastResult) renderResult(lastResult); }));
+
+// ---- comparison (kept in this browser) ----
+const KEY = "gridmap-servo-tests";
+function loadCmp() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+function saveCmp(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
+function renderCmp() {
+  const list = loadCmp().sort((a, b) => b.score - a.score);
+  if (!list.length) { $("cmp").innerHTML = `<tr><td colspan="8" class="note">No servos saved yet.</td></tr>`; return; }
+  const chip = it => it ? `<span class="chip g${it.g}">${it.value}</span>` : "—";
+  $("cmp").innerHTML = list.map((e, i) => `<tr>
+      <td><b>${e.name.replace(/[<>&]/g, "")}</b>${i === 0 && list.length > 1 ? ' <span class="chip best">Best pick</span>' : ""}<br><span class="note">${e.when}</span></td>
+      <td class="num"><b class="num">${e.score}</b></td>
+      <td>${chip(e.items[0])}</td><td>${chip(e.items[1])}</td><td>${chip(e.items[2])}</td><td>${chip(e.items[3])}</td>
+      <td>${e.restarted ? '<span class="chip g0">Uno restarted</span>' : e.checks + "/5"}</td>
+      <td><button data-del="${e.id}" aria-label="Remove ${e.name.replace(/[<>&"]/g, "")}">Remove</button></td></tr>`).join("");
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { saveCmp(loadCmp().filter(e => e.id !== b.dataset.del)); renderCmp(); });
+}
+
+$("b-save").onclick = () => {
+  if (!lastResult) return;
+  const list = loadCmp();
+  const name = $("name").value.trim() || `Servo ${list.length + 1}`;
+  list.push({ id: String(Date.now()), name, score: scoreOf(lastResult), checks: checksDone(), restarted: !!lastResult.restarted,
+              items: (lastResult.items || []).map(i => ({ g: i.g, value: i.value })),
+              when: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+  saveCmp(list); renderCmp();
+  // ready for the next servo
+  lastResult = null; $("result").innerHTML = ""; $("stepline").textContent = `Saved "${name}". Swap in the next servo (press Limp first), then run the test again.`;
+  $("bar").style.width = "0"; $("name").value = ""; document.querySelectorAll("#checks input").forEach(c => c.checked = false);
+  $("b-save").disabled = true; $("save-note").textContent = "Run the health test first.";
+};
+$("b-clear").onclick = () => { if (confirm("Clear every saved servo from the comparison?")) { saveCmp([]); renderCmp(); } };
+
+// ---- controls ----
+$("b-connect").onclick = () => port ? disconnect() : connect();
+document.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { $("slider").value = b.dataset.a; showAngle(+b.dataset.a); send("A," + b.dataset.a); setBusy(null); });
+let lastSent = 0, pend = null;
+$("slider").addEventListener("input", () => {
+  const v = $("slider").value; showAngle(+v);
+  clearTimeout(pend);
+  const now = performance.now();
+  if (now - lastSent > 70) { lastSent = now; send("A," + v); }
+  else pend = setTimeout(() => { lastSent = performance.now(); send("A," + $("slider").value); }, 80);
+});
+$("b-off").onclick = () => send("OFF");
+$("b-robot").onclick = () => { setBusy("Robot sweep running…"); $("live").textContent = "Robot sweep starting…"; send("ROBOT,30"); };
+$("b-smooth").onclick = () => { setBusy("Slow sweep running…"); $("live").textContent = "Slow sweep: watch for jerks or stalls."; send("SMOOTH,2"); };
+const stop = () => send("STOP");
+$("b-stop").onclick = stop; $("b-stop2").onclick = stop;
+$("b-test").onclick = () => {
+  testing = true; lastResult = null; $("result").innerHTML = ""; $("bar").style.width = "0";
+  $("stepline").textContent = "Starting…"; setBusy("Health test running…"); send("TEST");
+};
+
+if (!("serial" in navigator)) $("no-serial").style.display = "block";
+else navigator.serial.addEventListener("disconnect", e => { if (port && e.target === port) disconnect(); });
+setBusy(null); renderCmp();
+</script>
+</body>
+</html>

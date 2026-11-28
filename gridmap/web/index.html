@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202c">
+<title>GRIDMAP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  :root {
+    --ink: #16202c; --muted: #55606e; --soft: #3a4553;
+    --line: #dfe3e8; --line2: #eef0f3; --bg: #f6f7f9; --card: #ffffff;
+    --blue: #1f5fbf; --blue-d: #174a96; --blue-bg: #e6f0fc;
+    --amber: #c2570c; --amber-d: #8a3d06; --amber-bg: #fdf0e3;
+    --green: #1c7c4a; --green-bg: #e4f4ea; --red: #b42318; --red-bg: #fdecea;
+    --nav: #16202c; --nav-ink: #c7d0db;
+    --unknown: #dde2e8; --free: #ffffff; --wall: #16202c; --path: #e08a3c;
+    --head: "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--blue); } a:hover { color: var(--blue-d); }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .skip { position: absolute; left: 12px; top: -48px; background: var(--blue); color: #fff; padding: 10px 14px; border-radius: 8px; z-index: 100; }
+  .skip:focus { top: 12px; }
+  nav.side a, nav.tabs a, .qlist button, .chip { transition: background-color .15s ease-out, color .15s ease-out; }
+  .btn, .dpad button, .mapctl button { transition: border-color .15s ease-out, transform .1s ease-out; }
+  .btn:active, .dpad button:active, .mapctl button:active { transform: scale(.97); }
+  .btn[aria-busy="true"] { opacity: .6; cursor: progress; }
+
+  /* shell */
+  .app { display: flex; min-height: 100vh; min-height: 100dvh; }
+  nav.side { flex: 0 0 232px; background: var(--nav); color: var(--nav-ink); padding: 24px 16px;
+    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; height: 100dvh; }
+  .brand { font: 600 22px var(--head); color: #fff; padding: 4px 12px 2px; letter-spacing: .02em; }
+  .brand-sub { font-size: 12.5px; color: #8e9aa8; padding: 0 12px 20px; }
+  nav.side a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 8px;
+    color: var(--nav-ink); text-decoration: none; }
+  nav.side a:hover { background: #1f2c3b; color: #fff; }
+  nav.side a.on { background: var(--blue); color: #fff; font-weight: 500; }
+  nav.side svg { width: 18px; height: 18px; flex: none; }
+  .side-foot { margin-top: auto; font-size: 12.5px; color: #8e9aa8; padding: 12px; border-top: 1px solid #263445; }
+  .side-foot b { color: #dfe6ee; font-weight: 500; }
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; outline: none; }
+  header.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 32px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header.top h1 { margin: 0; font: 600 20px var(--head); }
+  .pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px;
+    font-weight: 500; white-space: nowrap; background: var(--line2); color: var(--soft); }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.blue { background: var(--blue-bg); color: var(--blue-d); }
+  .pill.amber { background: var(--amber-bg); color: var(--amber-d); }
+  .pill.green { background: var(--green-bg); color: var(--green); }
+  .pill.red { background: var(--red-bg); color: var(--red); }
+  .page { padding: 28px 32px 40px; display: none; flex-direction: column; gap: 24px; }
+  .page.on { display: flex; }
+
+  /* building blocks */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .card h2 { margin: 0 0 14px; font: 600 17px var(--head); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .card-head h2 { margin: 0; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+  .kpi .lbl { font-size: 13px; color: var(--muted); }
+  .kpi .num { font: 600 32px/1.2 var(--head); margin: 2px 0; }
+  .kpi .num small { font: 500 15px var(--body); color: var(--muted); margin-left: 4px; }
+  .kpi .sub { font-size: 13px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .col-3 { flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .col-2 { flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+  .scroll { overflow-x: auto; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th { text-align: left; color: var(--muted); font-weight: 500; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.t td { padding: 10px 8px; border-bottom: 1px solid var(--line2); white-space: nowrap; }
+  table.t th:first-child, table.t td:first-child { padding-left: 0; }
+  table.t tr:last-child td { border-bottom: 0; }
+  table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.t tbody tr.click { cursor: pointer; } table.t tbody tr.click:hover td { background: #f8fafc; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 500;
+    background: var(--line2); color: var(--soft); }
+  .tag.blue { background: var(--blue-bg); color: var(--blue-d); } .tag.amber { background: var(--amber-bg); color: var(--amber-d); }
+  .tag.green { background: var(--green-bg); color: var(--green); } .tag.red { background: var(--red-bg); color: var(--red); }
+  .btn { min-height: 44px; padding: 0 16px; border: 1px solid #c3c9d2; border-radius: 8px; background: #fff;
+    cursor: pointer; font-weight: 500; white-space: nowrap; }
+  .btn:hover { border-color: var(--blue); }
+  .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn.primary:hover { background: var(--blue-d); }
+  .btn.engaged { background: var(--amber-bg); border-color: var(--amber); color: var(--amber-d); }
+  .btn.danger { color: var(--red); border-color: #e6b4ae; }
+  .btn.danger:hover { border-color: var(--red); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  input[type=text], select { min-height: 44px; padding: 0 12px; border: 1px solid #c3c9d2; border-radius: 8px; background: #fff; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  pre.sql { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--ink); color: #e6ebf1;
+    font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; }
+  .sql-meta { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .stat2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .stat2 .v { font: 600 24px/1.2 var(--head); }
+  .stat2 .k { font-size: 13px; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soft); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend b { width: 14px; height: 14px; display: inline-block; border-radius: 2px; }
+  .empty { padding: 24px 0; text-align: center; color: var(--muted); font-size: 14px; }
+  .list { display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+  .list .t1 { font-weight: 500; } .list .t2 { color: var(--muted); font-size: 13px; }
+
+  /* bar chart */
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 20px; border-bottom: 1px solid var(--line); }
+  .bars div { flex: 1; max-width: 56px; background: var(--blue); border-radius: 4px 4px 0 0; min-height: 2px; position: relative; }
+  .bars div span { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 11.5px; color: var(--soft); padding-bottom: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bars div.cur { background: var(--amber); }
+  .bar-lbl { display: flex; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--muted); text-align: center; }
+  .bar-lbl div { flex: 1; max-width: 56px; }
+
+  /* maps */
+  .mapbox { position: relative; border-radius: 8px; overflow: hidden; background: var(--unknown); border: 1px solid var(--line); }
+  .mapbox canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #live-box { height: min(62vh, 620px); }
+  #rp-box { height: min(58vh, 560px); }
+  .mapctl { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .mapctl button { width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 18px; }
+  .mapnote { position: absolute; left: 12px; top: 10px; font-size: 13px; color: var(--soft); background: rgba(255,255,255,.88);
+    padding: 4px 10px; border-radius: 6px; pointer-events: none; }
+
+  /* drive pad */
+  .dpad { display: grid; grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(3, 64px); gap: 8px;
+    justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .dpad button { border: 1px solid #c3c9d2; border-radius: 10px; background: #fff; cursor: pointer; touch-action: none;
+    display: grid; place-items: center; }
+  .dpad button svg { width: 26px; height: 26px; }
+  .dpad button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .dpad button.stop { color: var(--red); border-color: #e6b4ae; font-weight: 600; font-size: 14px; }
+  .ctl-line { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); margin-top: 14px; justify-content: center; text-align: center; }
+  .ctl-line.ok { color: var(--green); }
+
+  /* sensors */
+  .sensors { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .sensor .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .sensor .name { font: 600 15.5px var(--head); }
+  .sensor .big { font: 600 26px/1.2 var(--head); }
+  .sensor .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* reports */
+  .qlist { display: flex; flex-direction: column; gap: 4px; }
+  .qlist button { text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid transparent; background: none; cursor: pointer;
+    display: flex; gap: 10px; align-items: baseline; }
+  .qlist button:hover { background: var(--bg); }
+  .qlist button.on { background: var(--blue-bg); border-color: #c9dcf5; }
+  .qlist .n { font: 600 13px var(--mono); color: var(--muted); min-width: 22px; }
+  .result-msg { padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+  .result-msg.bad { background: var(--red-bg); color: var(--red); }
+  .result-msg.good { background: var(--green-bg); color: var(--green); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #c3c9d2; background: #fff; cursor: pointer; font-size: 13.5px; }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 8px; font-weight: 500; opacity: 0; transition: .2s; pointer-events: none; z-index: 50; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+
+  /* phones: sidebar becomes a bottom tab bar */
+  nav.tabs { display: none; }
+  @media (max-width: 860px) {
+    nav.side { display: none; }
+    header.top { padding: 10px 16px; flex-wrap: nowrap; }
+    header.top h1 { font-size: 18px; white-space: nowrap; }
+    #p-src, #p-sess { display: none; }
+    .pills { flex-wrap: nowrap; min-width: 0; }
+    #p-link { max-width: 60vw; overflow: hidden; text-overflow: ellipsis; }
+    .page { padding: 16px 16px 104px; gap: 16px; }
+    .card { padding: 16px; }
+    .row { gap: 16px; } .col-3, .col-2 { gap: 16px; }
+    nav.tabs { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      background: var(--nav); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+    nav.tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; min-height: 52px;
+      color: var(--nav-ink); text-decoration: none; font-size: 11px; border-radius: 8px; }
+    nav.tabs a.on { color: #fff; background: var(--blue); }
+    nav.tabs svg { width: 20px; height: 20px; }
+    #live-box { height: 38vh; height: 38dvh; }
+    #pg-live .legend { display: none; }
+    .dpad { grid-template-columns: repeat(3, 76px); grid-template-rows: repeat(3, 60px); }
+    #rp-box { height: 46vh; height: 46dvh; }
+    input[type=text], select { font-size: 16px; }
+    .kpi .num { font-size: 26px; }
+    .toast { bottom: 96px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-drive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M4.5 15l5.3-2M19.5 15l-5.3-2"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13"/><path d="M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6v0a8 8 0 0 0-8 8v1"/><path d="m3 12 3 3 3-3"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6v0a8 8 0 0 1 8 8v1"/><path d="m21 12-3 3-3-3"/></symbol>
+</svg>
+
+<a class="skip" href="#content">Skip to content</a>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <div class="brand">GRIDMAP</div>
+    <div class="brand-sub">Sonar mapping robot</div>
+    <a href="#/" data-r="dash"><svg><use href="#i-home"/></svg>Dashboard</a>
+    <a href="#/live" data-r="live"><svg><use href="#i-drive"/></svg>Live control</a>
+    <a href="#/replay" data-r="replay"><svg><use href="#i-map"/></svg>Map Viewer</a>
+    <a href="#/robot" data-r="robot"><svg><use href="#i-chip"/></svg>Robot and Sensors</a>
+    <a href="#/alerts" data-r="alerts"><svg><use href="#i-bell"/></svg>Events and Alerts</a>
+    <a href="#/reports" data-r="reports"><svg><use href="#i-db"/></svg>SQL Reports</a>
+    <div class="side-foot">Database <b id="f-db">—</b><br><span id="f-size">—</span></div>
+  </nav>
+
+  <main id="content" tabindex="-1">
+    <header class="top">
+      <h1 id="title">Dashboard</h1>
+      <div class="pills">
+        <span class="pill" id="p-src">—</span>
+        <span class="pill" id="p-link"><i></i><span>Connecting…</span></span>
+        <span class="pill" id="p-sess">Session —</span>
+      </div>
+    </header>
+
+    <!-- ================= DASHBOARD ================= -->
+    <section class="page" id="pg-dash" aria-label="Dashboard">
+      <div class="kpis">
+        <div class="card kpi"><div class="lbl">Mapping sessions</div><div class="num" id="k-sess">—</div><div class="sub" id="k-sess-s">—</div></div>
+        <div class="card kpi"><div class="lbl">Area mapped</div><div class="num" id="k-area">—</div><div class="sub" id="k-area-s">—</div></div>
+        <div class="card kpi"><div class="lbl">Sonar readings stored</div><div class="num" id="k-read">—</div><div class="sub">rows in sonar_readings</div></div>
+        <div class="card kpi"><div class="lbl">Alerts</div><div class="num" id="k-alert">—</div><div class="sub">bumps, kidnaps and lost links</div></div>
+      </div>
+      <div class="row">
+        <div class="col-3">
+          <section class="card">
+            <div class="card-head"><h2>Recent sessions</h2><a href="#/replay" class="small">Open in Map Viewer</a></div>
+            <div class="scroll"><table class="t" id="t-sess"><thead><tr>
+              <th>Session</th><th>Mode</th><th class="num">Readings</th><th class="num">Duration</th><th class="num">Distance</th><th class="num">Area</th><th>Status</th>
+            </tr></thead><tbody></tbody></table></div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Database at a glance</h2><span class="small muted" id="db-meta"></span></div>
+            <div class="scroll"><table class="t" id="t-counts"><thead><tr><th>Table</th><th>Holds</th><th class="num">Rows</th></tr></thead><tbody></tbody></table></div>
+          </section>
+        </div>
+        <div class="col-2">
+          <section class="card">
+            <h2>Readings per session</h2>
+            <div class="bars" id="bars" role="img" aria-label="Bar chart of sonar readings per session"></div>
+            <div class="bar-lbl" id="bar-lbl"></div>
+            <div class="small muted" style="margin-top:10px">Amber is the session running now.</div>
+          </section>
+          <section class="card">
+            <div class="card-head"><h2>Recent events</h2><a href="#/alerts" class="small">View all</a></div>
+            <div class="list" id="ev-list"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= LIVE ================= -->
+    <section class="page" id="pg-live" aria-label="Live control">
+      <div class="row">
+        <div class="col-3">
+          <section class="card" style="display:flex;flex-direction:column;gap:14px">
+            <div class="mapbox" id="live-box">
+              <canvas id="live-cv" aria-label="Live occupancy map"></canvas>
+              <div class="mapnote" id="live-note">Waiting for the robot…</div>
+              <div class="mapctl">
+                <button type="button" id="lz-in" aria-label="Zoom in">+</button>
+                <button type="button" id="lz-out" aria-label="Zoom out">−</button>
+                <button type="button" id="lz-c" aria-label="Centre on robot"><svg width="18" height="18"><use href="#i-drive"/></svg></button>
+              </div>
+            </div>
+            <div class="legend">
+              <span><b style="background:var(--unknown)"></b>Not yet explored</span>
+              <span><b style="background:#fff;border:1px solid #c3c9d2"></b>Free space</span>
+              <span><b style="background:var(--wall)"></b>Wall or obstacle</span>
+              <span><b style="background:var(--path)"></b>Robot's path</span>
+              <span><b style="background:var(--blue)"></b>Robot now</span>
+            </div>
+          </section>
+        </div>
+        <div class="col-2">
+          <section class="card">
+            <h2>Drive</h2>
+            <div class="dpad" id="dpad" aria-label="Drive pad">
+              <span></span><button type="button" data-d="f" aria-label="Forward"><svg><use href="#i-up"/></svg></button><span></span>
+              <button type="button" data-d="l" aria-label="Turn left"><svg><use href="#i-left"/></svg></button>
+              <button type="button" class="stop" id="dpad-stop" aria-label="Stop">STOP</button>
+              <button type="button" data-d="r" aria-label="Turn right"><svg><use href="#i-right"/></svg></button>
+              <span></span><button type="button" data-d="b" aria-label="Reverse"><svg><use href="#i-down"/></svg></button><span></span>
+            </div>
+            <div class="ctl-line" id="gp-line">Hold an arrow to drive. Keyboard: W A S D, Space stops. Controller: press any button.</div>
+            <div class="toolbar" style="margin-top:16px">
+              <button type="button" class="btn primary" id="b-auto" style="flex:1 1 auto">Start auto-explore</button>
+              <button type="button" class="btn danger" id="b-stop">Stop</button>
+            </div>
+          </section>
+          <section class="card" id="save-card">
+            <h2>Save this map</h2>
+            <label for="mapname" class="small muted">Map name</label>
+            <div class="toolbar" style="margin-top:6px">
+              <input type="text" id="mapname" placeholder="e.g. lab-2" style="flex:1 1 140px;min-width:0">
+              <button type="button" class="btn primary" id="b-save">Save to database</button>
+            </div>
+            <div class="sql-meta">Writes one row per mapped cell into <code>map_cells</code> in a single transaction. <a href="/api/map.png" id="b-png">Download as PNG</a></div>
+          </section>
+          <section class="card">
+            <h2>This session so far</h2>
+            <div class="stat2">
+              <div><div class="v" id="s-rows">—</div><div class="k">rows in sonar_readings</div></div>
+              <div><div class="v" id="s-area">—</div><div class="k">of floor mapped</div></div>
+              <div><div class="v" id="s-walls">—</div><div class="k">wall cells found</div></div>
+              <div><div class="v" id="s-pose">—</div><div class="k">robot position (x, y)</div></div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>The query behind these numbers</h2>
+            <pre class="sql" id="live-sql"></pre>
+            <div class="sql-meta" id="live-sql-meta"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REPLAY ================= -->
+    <section class="page" id="pg-replay" aria-label="Map Viewer">
+      <div class="row">
+        <div class="col-3">
+          <section class="card" style="display:flex;flex-direction:column;gap:16px">
+            <div class="toolbar">
+              <label for="rp-sess" class="small muted">Session</label>
+              <select id="rp-sess" style="flex:1 1 180px"></select>
+              <span class="small muted" id="rp-load"></span>
+            </div>
+            <div class="mapbox" id="rp-box">
+              <canvas id="rp-cv" aria-label="Map rebuilt from stored readings"></canvas>
+              <div class="mapctl">
+                <button type="button" id="rz-in" aria-label="Zoom in">+</button>
+                <button type="button" id="rz-out" aria-label="Zoom out">−</button>
+                <button type="button" id="rz-fit" aria-label="Fit map"><svg width="18" height="18"><use href="#i-map"/></svg></button>
+              </div>
+            </div>
+            <div class="toolbar">
+              <button type="button" class="btn" id="rp-prev">Previous sweep</button>
+              <div style="flex:1 1 200px;display:flex;flex-direction:column;gap:4px;min-width:0">
+                <label for="rp-range" class="small muted" id="rp-lbl">Replay from the database</label>
+                <input id="rp-range" type="range" min="0" max="0" value="0" step="1" style="width:100%;height:28px;accent-color:var(--blue)">
+              </div>
+              <button type="button" class="btn" id="rp-play">Play</button>
+              <button type="button" class="btn primary" id="rp-next">Next sweep</button>
+            </div>
+            <div class="legend">
+              <span><b style="background:var(--unknown)"></b>Not yet explored</span>
+              <span><b style="background:#fff;border:1px solid #c3c9d2"></b>Free space</span>
+              <span><b style="background:var(--wall)"></b>Wall or obstacle</span>
+              <span><b style="background:var(--path)"></b>Robot's path</span>
+              <span><b style="background:var(--blue)"></b>Robot then</span>
+            </div>
+          </section>
+        </div>
+        <div class="col-2">
+          <section class="card">
+            <h2>This replay so far</h2>
+            <div class="stat2">
+              <div><div class="v" id="r-rows">—</div><div class="k">rows read from sonar_readings</div></div>
+              <div><div class="v" id="r-area">—</div><div class="k">of floor mapped</div></div>
+              <div><div class="v" id="r-walls">—</div><div class="k">wall cells found</div></div>
+              <div><div class="v" id="r-pose">—</div><div class="k">robot position (x, y)</div></div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>The query behind this map</h2>
+            <p class="small muted" style="margin:0 0 12px">The map is not a stored picture. The page reads the raw sonar rows below and rebuilds the map one reading at a time.</p>
+            <pre class="sql" id="rp-sql"></pre>
+            <div class="sql-meta" id="rp-sql-meta"></div>
+          </section>
+          <section class="card">
+            <h2>What each step is</h2>
+            <p class="small muted" style="margin:0">The servo sweeps the ultrasonic sensor from −90° to +90°. Each reading becomes one row with the robot's position at that moment. Readings are written in batched transactions, so a sweep is stored completely or not at all.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ROBOT ================= -->
+    <section class="page" id="pg-robot" aria-label="Robot and Sensors">
+      <div class="sensors" id="sensors"></div>
+      <a href="#/alerts" class="small">Open the event log</a>
+      <section class="card">
+        <div class="card-head"><h2>Robots table</h2><span class="small muted">SELECT * FROM robots</span></div>
+        <div class="scroll"><table class="t" id="t-robots"><thead><tr><th>ID</th><th>Name</th><th>Kind</th><th class="num">Wheel base</th><th>Sensor</th><th>Added</th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </section>
+
+    <!-- ================= ALERTS ================= -->
+    <section class="page" id="pg-alerts" aria-label="Events and Alerts">
+      <section class="card">
+        <div class="card-head" style="flex-wrap:wrap">
+          <h2>Event log</h2>
+          <div class="filters" id="ev-filters">
+            <button type="button" class="chip on" data-f="all">All</button>
+            <button type="button" class="chip" data-f="alert">Alerts only</button>
+            <button type="button" class="chip" data-f="map">Maps</button>
+            <button type="button" class="chip" data-f="nav">Driving</button>
+            <button type="button" class="chip" data-f="link">Robot link</button>
+          </div>
+        </div>
+        <div class="scroll"><table class="t" id="t-ev"><thead><tr><th>#</th><th>Session</th><th class="num">Time</th><th>Event</th><th>Detail</th></tr></thead><tbody></tbody></table></div>
+        <div class="sql-meta">Written by the app and by triggers (for example, saving a map inserts its event automatically).</div>
+      </section>
+      <section class="card">
+        <h2>Live log, this session</h2>
+        <div class="list" id="live-log"></div>
+      </section>
+    </section>
+
+    <!-- ================= REPORTS ================= -->
+    <section class="page" id="pg-reports" aria-label="SQL Reports">
+      <div class="row">
+        <section class="card col-2" style="flex:1 1 280px">
+          <h2>Queries</h2>
+          <div class="qlist" id="qlist"></div>
+        </section>
+        <div class="col-3" style="flex:3 1 520px">
+          <section class="card">
+            <div class="card-head"><h2 id="q-title">—</h2><button type="button" class="btn primary" id="q-run">Run query</button></div>
+            <pre class="sql" id="q-sql"></pre>
+            <div class="sql-meta" id="q-meta"></div>
+          </section>
+          <section class="card" id="q-res-card">
+            <h2>Result</h2>
+            <div id="q-res"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<nav class="tabs" aria-label="Main">
+  <a href="#/" data-r="dash"><svg><use href="#i-home"/></svg>Home</a>
+  <a href="#/live" data-r="live"><svg><use href="#i-drive"/></svg>Drive</a>
+  <a href="#/replay" data-r="replay"><svg><use href="#i-map"/></svg>Maps</a>
+  <a href="#/robot" data-r="robot"><svg><use href="#i-chip"/></svg>Robot</a>
+  <a href="#/reports" data-r="reports"><svg><use href="#i-db"/></svg>SQL</a>
+</nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtN = n => n == null ? "—" : Number(n).toLocaleString();
+const fmtDate = iso => { if (!iso) return "—"; const d = new Date(iso); return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + ", " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); };
+const fmtDur = s => s == null ? "—" : s < 60 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + String(Math.round(s % 60)).padStart(2, "0") + " s";
+const sid = n => "S-" + String(n).padStart(3, "0");
+const dpr = () => window.devicePixelRatio || 1;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 2600); }
+async function api(u) { const r = await fetch(u); return r.json(); }
+async function cmd(body) { const r = await fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.json(); }
+
+// ======================= routing =======================
+const TITLES = { dash: "Dashboard", live: "Live control", replay: "Map Viewer", robot: "Robot and Sensors", alerts: "Events and Alerts", reports: "SQL Reports" };
+let route = "dash";
+function go() {
+  const h = location.hash.replace(/^#\/?/, "") || "";
+  route = TITLES[h] ? h : (h === "" ? "dash" : "dash");
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("on", p.id === "pg-" + route));
+  document.querySelectorAll("[data-r]").forEach(a => a.classList.toggle("on", a.dataset.r === route));
+  $("title").textContent = TITLES[route];
+  if (go.done) $("content").focus({ preventScroll: true }); go.done = true; window.scrollTo(0, 0);
+  document.title = "GRIDMAP · " + TITLES[route];
+  if (route === "dash") loadOverview();
+  if (route === "robot") loadOverview();
+  if (route === "alerts") loadEvents();
+  if (route === "replay") enterReplay();
+  if (route === "reports") enterReports();
+  if (route === "live") { liveView.fit = true; }
+}
+window.addEventListener("hashchange", go);
+
+// ======================= live state =======================
+let S = null, G = null, gridVersion = null;
+const liveOff = document.createElement("canvas"), liveOctx = liveOff.getContext("2d");
+let liveImg = null;
+async function poll() {
+  try {
+    const want = route === "live";
+    const s = await api("/api/state" + (gridVersion !== null && (!want || true) ? "?v=" + gridVersion : ""));
+    if (s.grid.data) decodeLive(s.grid);
+    G = s.grid; S = s;
+    header(); if (route === "live") livePanel(); if (route === "robot") sensorPanel(); if (route === "alerts") liveLog();
+  } catch (e) { setPill("p-link", "red", "Laptop app not reachable"); }
+  setTimeout(poll, route === "live" ? 150 : 700);
+}
+function setPill(id, cls, text) { const p = $(id); p.className = "pill " + cls; p.querySelector("span").textContent = text; }
+function header() {
+  const s = S;
+  $("p-src").textContent = s.source === "simulated" ? "Simulator" : "Real robot";
+  $("p-src").className = "pill " + (s.source === "simulated" ? "amber" : "blue");
+  if (s.connected) setPill("p-link", "green", s.source === "simulated" ? "Simulated robot running" : `Robot connected${s.rssi ? " · " + s.rssi + " dBm" : ""}`);
+  else setPill("p-link", "amber", "Waiting for the robot");
+  $("p-sess").textContent = `${s.mode === "mapping" ? "Mapping" : "Localization"} · ${sid(s.session_id)}`;
+}
+function decodeLive(g) {
+  const bin = atob(g.data);
+  if (!liveImg || liveOff.width !== g.w || liveOff.height !== g.h) {
+    liveOff.width = g.w; liveOff.height = g.h; liveImg = liveOctx.createImageData(g.w, g.h);
+  }
+  const d = liveImg.data;
+  for (let i = 0, j = 0; i < bin.length; i++, j += 4) {
+    const v = bin.charCodeAt(i);
+    if (v > 120 && v < 136) { d[j + 3] = 0; continue; }                 // unknown: background shows
+    if (v >= 136) { d[j] = 255; d[j + 1] = 255; d[j + 2] = 255; d[j + 3] = 255; }   // free
+    else { const t = 1 - v / 120; d[j] = 120 - 98 * t; d[j + 1] = 130 - 98 * t; d[j + 2] = 145 - 101 * t; d[j + 3] = 255; } // wall
+  }
+  liveOctx.putImageData(liveImg, 0, 0);
+  gridVersion = g.version;
+}
+
+// ======================= map view helper (pan / zoom / draw) =======================
+function MapView(canvas, getGeom) {
+  const v = { cx: 0, cy: 0, zoom: 4, fit: true, follow: true };
+  const ctx = canvas.getContext("2d");
+  v.ctx = ctx;
+  v.w2s = (x, y) => { const g = getGeom(); const gx = (x - g.ox) / g.res, gy = g.h - (y - g.oy) / g.res;
+    return [(gx - v.cx) * v.zoom + canvas.width / 2, (gy - v.cy) * v.zoom + canvas.height / 2]; };
+  v.centreOn = (x, y) => { const g = getGeom(); v.cx = (x - g.ox) / g.res; v.cy = g.h - (y - g.oy) / g.res; };
+  v.size = () => { const r = dpr(), W = canvas.clientWidth * r, H = canvas.clientHeight * r;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } return [W, H]; };
+  // drag + wheel + pinch
+  let drag = null, pts = new Map(), pinch = null;
+  canvas.addEventListener("pointerdown", e => { pts.set(e.pointerId, [e.clientX, e.clientY]); try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pts.size === 1) drag = { x: e.clientX, y: e.clientY, cx: v.cx, cy: v.cy };
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: v.zoom }; drag = null; }
+    v.follow = false; });
+  canvas.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; v.zoom = Math.max(1, Math.min(60, pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)); }
+    else if (drag) { v.cx = drag.cx - (e.clientX - drag.x) * dpr() / v.zoom; v.cy = drag.cy - (e.clientY - drag.y) * dpr() / v.zoom; } });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+  canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("wheel", e => { e.preventDefault(); v.zoom = Math.max(1, Math.min(60, v.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); }, { passive: false });
+  return v;
+}
+function drawGridImage(v, img, g, W, H, bounds) {
+  const ctx = v.ctx;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#dde2e8"; ctx.fillRect(0, 0, W, H);
+  if (!g) return;
+  if (v.fit && bounds) {          // fit the explored area (or a default box) to the canvas
+    const [x0, y0, x1, y1] = bounds;
+    v.zoom = Math.max(1, Math.min(60, 0.85 * Math.min(W / ((x1 - x0) / g.res), H / ((y1 - y0) / g.res))));
+    v.centreOn((x0 + x1) / 2, (y0 + y1) / 2); v.fit = false;
+  }
+  // 1 m grid lines
+  const r = dpr(), mpx = v.zoom / g.res;
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(22,32,44,.07)";
+  const [ax, ay] = v.w2s(0, 0);
+  for (let x = ax % mpx; x < W; x += mpx) { ctx.beginPath(); ctx.moveTo(Math.round(x) + .5, 0); ctx.lineTo(Math.round(x) + .5, H); ctx.stroke(); }
+  for (let y = ay % mpx; y < H; y += mpx) { ctx.beginPath(); ctx.moveTo(0, Math.round(y) + .5); ctx.lineTo(W, Math.round(y) + .5); ctx.stroke(); }
+  const [sx, sy] = v.w2s(g.ox, g.oy + g.h * g.res);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, sx, sy, g.w * v.zoom, g.h * v.zoom);
+  // scale bar
+  ctx.fillStyle = "#3a4553"; ctx.fillRect(W - 16 * r - mpx, H - 18 * r, mpx, 3 * r);
+  ctx.font = `500 ${12 * r}px Inter, system-ui, sans-serif`; ctx.textAlign = "right"; ctx.fillText("1 m", W - 16 * r, H - 24 * r);
+}
+function drawTrail(v, pts) {
+  if (!pts || pts.length < 2) return;
+  const ctx = v.ctx, r = dpr();
+  ctx.strokeStyle = "#e08a3c"; ctx.lineWidth = 3 * r; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.beginPath();
+  pts.forEach((p, i) => { const [a, b] = v.w2s(p[0], p[1]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
+}
+function drawRobot(v, x, y, th, radius) {
+  const ctx = v.ctx, r = dpr(), g = 1, [rx, ry] = v.w2s(x, y);
+  const R = Math.max(9 * r, (radius || 0.1) * v.zoom / (G ? G.res : 0.05));
+  ctx.save(); ctx.translate(rx, ry); ctx.rotate(-th);
+  ctx.fillStyle = "#1f5fbf"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * r;
+  ctx.beginPath(); ctx.moveTo(R * 1.2, 0); ctx.lineTo(-R * .8, R * .78); ctx.lineTo(-R * .45, 0); ctx.lineTo(-R * .8, -R * .78); ctx.closePath();
+  ctx.fill(); ctx.stroke(); ctx.restore();
+}
+
+// ======================= LIVE page =======================
+const liveView = MapView($("live-cv"), () => G);
+$("lz-in").onclick = () => { liveView.zoom = Math.min(60, liveView.zoom * 1.3); };
+$("lz-out").onclick = () => { liveView.zoom = Math.max(1, liveView.zoom / 1.3); };
+$("lz-c").onclick = () => { liveView.follow = true; };
+function liveBounds() {
+  const t = S.trail.length ? S.trail : [S.pose];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  t.concat([S.pose]).forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+  return [x0 - 2.5, y0 - 2.5, x1 + 2.5, y1 + 2.5];
+}
+function drawLive(t) {
+  if (route === "live") {
+    const v = liveView, [W, H] = v.size();
+    if (!S || !G) { drawGridImage(v, liveOff, null, W, H); }
+    else {
+      if (v.follow && !v.fit) { const [a, b] = v.w2s(S.pose[0], S.pose[1]); v.cx += (a - W / 2) / v.zoom * .08; v.cy += (b - H / 2) / v.zoom * .08; }
+      drawGridImage(v, liveOff, G, W, H, liveBounds());
+      const ctx = v.ctx, r = dpr(), mpx = v.zoom / G.res;
+      // planned route (auto-explore)
+      if (S.plan && S.plan.length) {
+        const [rx, ry] = v.w2s(S.pose[0], S.pose[1]);
+        ctx.strokeStyle = "rgba(31,95,191,.85)"; ctx.lineWidth = 2 * r; ctx.setLineDash([6 * r, 5 * r]); ctx.lineDashOffset = -(t / 40) % (11 * r);
+        ctx.beginPath(); ctx.moveTo(rx, ry); S.plan.forEach(p => { const [a, b] = v.w2s(p[0], p[1]); ctx.lineTo(a, b); }); ctx.stroke(); ctx.setLineDash([]);
+      }
+      drawTrail(v, S.trail.concat([[S.pose[0], S.pose[1]]]));
+      // latest sonar cone
+      const b = S.beams[S.beams.length - 1];
+      if (b) {
+        const [sx, sy] = v.w2s(b[0], b[1]), a = -b[2], R = b[3] * mpx, half = 10 * Math.PI / 180;
+        ctx.fillStyle = "rgba(224,138,60,.18)"; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, R, a - half, a + half); ctx.closePath(); ctx.fill();
+        if (b[3] < 2.94) { ctx.strokeStyle = "#c2570c"; ctx.lineWidth = 3 * r; ctx.beginPath(); ctx.arc(sx, sy, R, a - half * .6, a + half * .6); ctx.stroke(); }
+      }
+      if (S.particles) { ctx.fillStyle = "rgba(31,95,191,.35)"; S.particles.forEach(p => { const [a, c] = v.w2s(p[0], p[1]); ctx.fillRect(a - 1.2 * r, c - 1.2 * r, 2.4 * r, 2.4 * r); }); }
+      if (S.goal) { const [gx, gy] = v.w2s(S.goal[0], S.goal[1]); ctx.strokeStyle = "#1f5fbf"; ctx.lineWidth = 2 * r; ctx.beginPath(); ctx.arc(gx, gy, 8 * r, 0, 7); ctx.stroke(); }
+      drawRobot(v, S.pose[0], S.pose[1], S.pose[2], S.robot_radius);
+    }
+  }
+  requestAnimationFrame(drawLive);
+}
+const NAV = { scan: "auto-explore · first 360° look", follow: "auto-explore · heading to the nearest unexplored edge (A*)", home: "auto-explore · returning to base", done: "auto-explore · room finished" };
+function livePanel() {
+  const s = S;
+  $("live-note").textContent = !s.connected ? "Waiting for the robot…" : s.auto ? (NAV[s.nav_state] || "auto-explore") :
+    (s.cmd[0] || s.cmd[1] ? `driving · left ${s.cmd[0]} / right ${s.cmd[1]}` : "manual drive · stopped");
+  const a = $("b-auto");
+  a.textContent = s.auto ? "Auto-explore on · tap to pause" : "Start auto-explore";
+  a.className = "btn " + (s.auto ? "engaged" : "primary");
+  $("save-card").style.display = s.mode === "mapping" ? "" : "none";
+  $("s-rows").textContent = fmtN(s.n_readings);
+  $("s-area").textContent = s.stats.explored_m2.toFixed(1) + " m²";
+  $("s-walls").textContent = fmtN(s.stats.occupied);
+  $("s-pose").textContent = s.pose[0].toFixed(2) + ", " + s.pose[1].toFixed(2);
+}
+async function pollLiveDb() {
+  if (route === "live" && S) {
+    try {
+      const d = await api("/api/db/live");
+      $("live-sql").textContent = `SELECT COUNT(*) AS readings\nFROM sonar_readings\nWHERE session_id = ${S.session_id};\n\n-- live: ${fmtN(d.session ? d.session[0] : 0)} rows`;
+      $("live-sql-meta").textContent = `${d.path} · ${fmtN(d.size_kb)} KB · 6-table snapshot in ${d.query_ms} ms · ${fmtN(S.db_rows)} rows written this run`;
+    } catch (e) {}
+  }
+  setTimeout(pollLiveDb, 1500);
+}
+$("b-auto").onclick = () => cmd({ cmd: "auto", on: !(S && S.auto) });
+$("b-stop").onclick = () => { held.clear(); cmd({ cmd: "stop" }); toast("Stopped"); };
+$("b-save").onclick = async () => {
+  const b = $("b-save"); if (b.getAttribute("aria-busy") === "true") return;
+  b.setAttribute("aria-busy", "true"); b.textContent = "Saving…";
+  try { const r = await cmd({ cmd: "save", name: $("mapname").value.trim() || undefined });
+    toast(r.ok ? `Saved map #${r.map_id} “${r.name}” to the database` : (r.error || "Could not save the map"));
+    if (r.ok) $("mapname").value = ""; }
+  catch (e) { toast("Could not reach the laptop app. Is it still running?"); }
+  b.removeAttribute("aria-busy"); b.textContent = "Save to database";
+};
+
+
+// driving: touch pad, keyboard, game controller
+let held = new Set(), driveTimer = null;
+function driveVals() {
+  let l = 0, r = 0;
+  if (held.has("f")) { l += 170; r += 170; } if (held.has("b")) { l -= 140; r -= 140; }
+  if (held.has("l")) { l -= 120; r += 120; } if (held.has("r")) { l += 120; r -= 120; }
+  return [Math.max(-255, Math.min(255, l)), Math.max(-255, Math.min(255, r))];
+}
+function startDriving() {
+  if (driveTimer) return;
+  const send = () => { if (!held.size) { clearInterval(driveTimer); driveTimer = null; cmd({ cmd: "drive", l: 0, r: 0 }); return; }
+    const [l, r] = driveVals(); cmd({ cmd: "drive", l, r }); };
+  send(); driveTimer = setInterval(send, 150);
+}
+document.querySelectorAll("#dpad button[data-d]").forEach(b => {
+  const d = b.dataset.d, up = () => { held.delete(d); b.classList.remove("on"); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} held.add(d); b.classList.add("on"); startDriving(); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, up));
+});
+$("dpad-stop").addEventListener("pointerdown", e => { e.preventDefault(); held.clear(); cmd({ cmd: "stop" }); toast("Stopped"); });
+document.addEventListener("contextmenu", e => { if (e.target.closest(".dpad")) e.preventDefault(); });
+const KEYS = { ArrowUp: "f", w: "f", ArrowDown: "b", s: "b", ArrowLeft: "l", a: "l", ArrowRight: "r", d: "r" };
+document.addEventListener("keydown", e => {
+  if (route !== "live" || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === " ") { held.clear(); cmd({ cmd: "stop" }); e.preventDefault(); return; }
+  const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) { held.add(k); startDriving(); e.preventDefault(); }
+});
+document.addEventListener("keyup", e => { const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) held.delete(k); });
+window.addEventListener("blur", () => held.clear());
+
+// Bluetooth game controller (e.g. Cosmic Byte Stellaris): left stick drives, right stick also steers,
+// D-pad drives, B = stop, Y or Start/Menu = auto-explore on/off (moving a stick takes over again).
+// Touch pad and keyboard take priority.
+const GP_DEAD = 0.18;
+let gpMoving = false, gpPrev = [];
+const gpAxis = v => Math.abs(v) < GP_DEAD ? 0 : (v - Math.sign(v) * GP_DEAD) / (1 - GP_DEAD);
+function gpPoll() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const gp = pads[0], line = $("gp-line");
+  if (!gp) {
+    line.className = "ctl-line"; line.textContent = "Hold an arrow to drive. Keyboard: W A S D, Space stops. Controller: press any button.";
+    if (gpMoving) { gpMoving = false; cmd({ cmd: "drive", l: 0, r: 0 }); }
+    return;
+  }
+  line.className = "ctl-line ok"; line.textContent = "Controller connected: " + gp.id.replace(/\s*\(.*\)$/, "") + " · Y or Start = auto-explore on/off · B stops";
+  const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), edge = i => btn(i) && !gpPrev[i];
+  if (edge(1)) { held.clear(); gpMoving = false; cmd({ cmd: "stop" }); toast("Stopped"); }
+  if (edge(3) || edge(9)) {
+    const on = !(S && S.auto);
+    cmd({ cmd: "auto", on });
+    toast(on ? "Auto-explore ON · move a stick or press B to take over" : "Auto-explore OFF");
+  }
+  let thr = -gpAxis(gp.axes[1] || 0), turn = gpAxis(gp.axes[0] || 0);
+  const rx = gpAxis(gp.axes[2] || 0); if (Math.abs(rx) > Math.abs(turn)) turn = rx;
+  if (btn(12)) thr = 1; if (btn(13)) thr = -1; if (btn(14)) turn = -1; if (btn(15)) turn = 1;
+  gpPrev = gp.buttons.map(b => b.pressed);
+  if (held.size) return;
+  if (!thr && !turn) { if (gpMoving) { gpMoving = false; cmd({ cmd: "drive", l: 0, r: 0 }); } return; }
+  const fwd = thr >= 0 ? 190 : 150, spin = thr ? 110 : 150;
+  const l = Math.round(thr * fwd + turn * spin), r = Math.round(thr * fwd - turn * spin);
+  gpMoving = true;
+  cmd({ cmd: "drive", l: Math.max(-255, Math.min(255, l)), r: Math.max(-255, Math.min(255, r)) });
+}
+window.addEventListener("gamepaddisconnected", () => { if (gpMoving) { gpMoving = false; cmd({ cmd: "drive", l: 0, r: 0 }); } });
+setInterval(gpPoll, 120);
+
+// ======================= DASHBOARD =======================
+const TABLE_INFO = { robots: "robots registered", sessions: "mapping / localization runs", sonar_readings: "every sonar ping + pose",
+  poses: "position track", telemetry: "battery and Wi-Fi signal", events: "event log (app + triggers)", maps: "saved maps", map_cells: "one row per map cell" };
+const EV = { start: ["Session started", "blue"], stop: ["Session ended", ""], bump: ["Obstacle stop", "red"], map_saved: ["Map saved", "green"],
+  kidnap: ["Kidnap test", "amber"], auto_on: ["Auto-explore on", "blue"], auto_off: ["Auto-explore off", ""],
+  robot_connected: ["Robot connected", "green"], robot_lost: ["Robot link lost", "red"], note: ["Note", ""] };
+let OV = null;
+async function loadOverview() {
+  try { OV = await api("/api/db/overview"); } catch (e) { return; }
+  const k = OV.kpi, cur = S ? S.session_id : null;
+  $("k-sess").textContent = fmtN(k.sessions); $("k-sess-s").textContent = `${fmtN(k.sessions_week)} this week`;
+  $("k-area").innerHTML = `${k.area_m2}<small>m²</small>`; $("k-area-s").textContent = `across ${fmtN(k.maps)} saved map${k.maps === 1 ? "" : "s"}` + (S && S.stats ? ` · ${S.stats.explored_m2.toFixed(1)} m² live now` : "");
+  $("k-read").textContent = fmtN(k.readings);
+  $("k-alert").textContent = fmtN(k.alerts); $("k-alert").style.color = k.alerts ? "var(--amber-d)" : "";
+  $("f-db").textContent = OV.path; $("f-size").textContent = `${fmtN(OV.size_kb)} KB · ${fmtN(k.readings)} readings`;
+  // sessions table
+  $("t-sess").querySelector("tbody").innerHTML = OV.sessions.length ? OV.sessions.map(s => {
+    const st = s.ended_at ? ["Complete", ""] : s.session_id === cur ? ["Running", "blue"] : ["Interrupted", "amber"];
+    return `<tr class="click" data-s="${s.session_id}" tabindex="0"><td><b>${sid(s.session_id)}</b><div class="small muted">${fmtDate(s.started_at)}</div></td>
+      <td>${s.mode === "mapping" ? "Mapping" : "Localization"}</td><td class="num">${fmtN(s.n_readings)}</td><td class="num">${fmtDur(s.duration_s)}</td>
+      <td class="num">${s.distance_m == null ? "—" : s.distance_m.toFixed(1) + " m"}</td><td class="num">${s.area_m2 != null ? s.area_m2 + " m²" : (s.session_id === cur && S ? S.stats.explored_m2.toFixed(1) + " m² live" : "—")}</td>
+      <td><span class="tag ${st[1]}">${st[0]}</span></td></tr>`; }).join("") : `<tr><td colspan="7" class="empty">No sessions yet. Start one with <b>python -m gridmap robot</b>.</td></tr>`;
+  $("t-sess").querySelectorAll("tr.click").forEach(tr => { const open = () => { rpWant = +tr.dataset.s; location.hash = "#/replay"; };
+    tr.onclick = open; tr.onkeydown = e => { if (e.key === "Enter") open(); }; });
+  // bars
+  const ss = OV.sessions.slice(0, 8).reverse(), mx = Math.max(1, ...ss.map(s => s.n_readings));
+  $("bars").innerHTML = ss.map(s => `<div class="${s.session_id === cur ? "cur" : ""}" style="height:${Math.max(2, 120 * s.n_readings / mx)}px" title="${sid(s.session_id)}: ${fmtN(s.n_readings)} readings"><span>${s.n_readings >= 1000 ? (s.n_readings / 1000).toFixed(1) + "k" : s.n_readings}</span></div>`).join("");
+  $("bar-lbl").innerHTML = ss.map(s => `<div>${String(s.session_id).padStart(3, "0")}</div>`).join("");
+  $("bars").setAttribute("aria-label", "Sonar readings per session: " + ss.map(s => `${sid(s.session_id)} ${s.n_readings}`).join(", "));
+  // events
+  $("ev-list").innerHTML = OV.events.length ? OV.events.slice(0, 5).map(e => {
+    const [name, cls] = EV[e.kind] || [e.kind, ""];
+    return `<div><div class="t1"><span class="tag ${cls}">${name}</span> ${esc(e.detail || "")}</div><div class="t2">${sid(e.session_id)} · ${(e.t_ms / 1000).toFixed(1)} s into the run</div></div>`; }).join("")
+    : `<div class="empty">No events yet.</div>`;
+  // table counts
+  $("t-counts").querySelector("tbody").innerHTML = Object.entries(OV.counts).map(([t, n]) =>
+    `<tr><td><code>${t}</code></td><td class="muted">${TABLE_INFO[t] || ""}</td><td class="num">${fmtN(n)}</td></tr>`).join("");
+  $("db-meta").textContent = `${OV.path} · ${fmtN(OV.size_kb)} KB · read in ${OV.query_ms} ms`;
+  // robots table
+  $("t-robots").querySelector("tbody").innerHTML = OV.robots.map(r => `<tr><td>${r.robot_id}</td><td><b>${esc(r.name)}</b></td>
+    <td><span class="tag ${r.kind === "physical" ? "blue" : "amber"}">${r.kind}</span></td><td class="num">${(r.wheel_base_m * 100).toFixed(1)} cm</td>
+    <td>${esc(r.sensor)}</td><td class="muted">${fmtDate(r.created_at)}</td></tr>`).join("");
+}
+setInterval(() => { if (route === "dash" || route === "robot") loadOverview(); }, 4000);
+
+// ======================= ROBOT & SENSORS =======================
+function sensorPanel() {
+  const s = S, real = s.source !== "simulated", f = s.flags || 0;
+  const front = (s.sweep || []).filter(x => Math.abs(x[0]) <= 15).map(x => x[1]);
+  const fr = front.length ? Math.min(...front) : null;
+  const card = (name, tag, tcls, big, hint) => `<div class="card sensor"><div class="top"><span class="name">${name}</span><span class="tag ${tcls}">${tag}</span></div>
+    <div class="big">${big}</div><div class="hint">${hint}</div></div>`;
+  const rs = s.rssi;
+  $("sensors").innerHTML = [
+    card("Wi-Fi link", s.connected ? "Connected" : "Waiting", s.connected ? "green" : "amber", real ? (rs ? rs + " dBm" : "—") : "Simulated",
+      real ? (rs ? (rs > -60 ? "Strong signal" : rs > -75 ? "Usable signal" : "Weak signal: move closer to the router") + " · " + esc(s.link) : esc(s.link)) : "Simulator, no radio"),
+    card("Ultrasonic sensor", s.rate > 3 ? "Sweeping" : s.rate > 0 ? "Slow" : "No data", s.rate > 3 ? "green" : s.rate > 0 ? "amber" : "red",
+      fr == null ? "—" : fr >= 2.94 ? "No echo" : (fr * 100).toFixed(0) + " cm", `Nearest thing in front · ${s.rate.toFixed(1)} readings per second`),
+    card("Servo sweep", s.rate > 0 ? "Moving" : "Idle", s.rate > 0 ? "green" : "", (s.servo > 0 ? "+" : "") + Math.round(s.servo || 0) + "°", "Sensor angle now · sweeps −90° to +90°"),
+    card("Gyro (MPU6050)", !real || (f & 2) ? "Active" : "Not fitted", !real || (f & 2) ? "green" : "amber", !real || (f & 2) ? "Heading from gyro" : "Estimated",
+      !real || (f & 2) ? "Turns are measured, so the map stays sharp" : "Heading is guessed from motor commands. Adding an MPU6050 makes the map much sharper."),
+    card("IR sensors", (f & 8) ? "Obstacle" : "Clear", (f & 8) ? "red" : "green", (f & 8) ? "Blocked" : "Clear", "Front corners · trigger an emergency stop"),
+    card("Motors", s.cmd[0] || s.cmd[1] ? "Driving" : "Stopped", s.cmd[0] || s.cmd[1] ? "blue" : "", `${s.cmd[0]} / ${s.cmd[1]}`, "Left / right command (−255 to 255) sent to the Uno"),
+    card("Battery", s.battery ? "Measured" : "Not measured", s.battery ? (s.battery < 6.8 ? "red" : "green") : "", s.battery ? s.battery.toFixed(2) + " V" : "—",
+      s.battery ? "2 × 18650 in series" : "No voltage-sense resistors fitted, so the robot can't report its battery"),
+    card("Navigation", s.auto ? "Auto" : "Manual", s.auto ? "blue" : "", s.auto ? ({ scan: "Scanning", follow: "Exploring", home: "Returning", done: "Finished" }[s.nav_state] || "Auto") : "Manual",
+      s.auto ? "Frontier exploration with A* route planning" : "Driven from this page, the keyboard or a controller"),
+  ].join("");
+}
+
+// ======================= EVENTS =======================
+let EVROWS = [], evFilter = "all";
+const EVF = { alert: ["bump", "kidnap", "robot_lost"], map: ["map_saved"], nav: ["auto_on", "auto_off", "start", "stop"], link: ["robot_connected", "robot_lost"] };
+async function loadEvents() { try { EVROWS = await api("/api/db/events?limit=300"); } catch (e) { EVROWS = []; } renderEvents(); liveLog(); }
+function renderEvents() {
+  const rows = EVROWS.filter(e => evFilter === "all" || EVF[evFilter].includes(e.kind));
+  $("t-ev").querySelector("tbody").innerHTML = rows.length ? rows.map(e => { const [name, cls] = EV[e.kind] || [e.kind, ""];
+    return `<tr><td class="muted">${e.event_id}</td><td>${sid(e.session_id)}</td><td class="num">${(e.t_ms / 1000).toFixed(1)} s</td>
+      <td><span class="tag ${cls}">${name}</span></td><td>${esc(e.detail || "")}</td></tr>`; }).join("")
+    : `<tr><td colspan="5" class="empty">Nothing here yet.</td></tr>`;
+}
+document.querySelectorAll("#ev-filters .chip").forEach(c => c.onclick = () => {
+  evFilter = c.dataset.f; document.querySelectorAll("#ev-filters .chip").forEach(x => x.classList.toggle("on", x === c)); renderEvents(); });
+function liveLog() {
+  if (!S) return;
+  const LV = { ok: "green", alert: "red", warn: "amber", info: "" };
+  $("live-log").innerHTML = S.events.slice().reverse().slice(0, 12).map(([t, lvl, txt]) =>
+    `<div><div class="t1">${esc(txt)}</div><div class="t2"><span class="tag ${LV[lvl] || ""}">${lvl}</span> ${t.toFixed(1)} s into the run</div></div>`).join("") || `<div class="empty">Nothing logged yet.</div>`;
+}
+setInterval(() => { if (route === "alerts") loadEvents(); }, 5000);
+
+// ======================= MAP VIEWER (replay from the database) =======================
+let RP = null, rpWant = null, rpStep = 0, rpBuilt = 0, rpTimer = null, rpLog = null, rpImg = null, rpGeom = null;
+const rpOff = document.createElement("canvas"), rpOctx = rpOff.getContext("2d");
+const rpView = MapView($("rp-cv"), () => rpGeom);
+$("rz-in").onclick = () => { rpView.zoom = Math.min(60, rpView.zoom * 1.3); drawReplay(); };
+$("rz-out").onclick = () => { rpView.zoom = Math.max(1, rpView.zoom / 1.3); drawReplay(); };
+$("rz-fit").onclick = () => { rpView.fit = true; drawReplay(); };
+async function enterReplay() {
+  if (!OV) await loadOverview();
+  const sel = $("rp-sess"), sessions = (OV && OV.sessions) || [];
+  sel.innerHTML = sessions.map(s => `<option value="${s.session_id}">${sid(s.session_id)} · ${s.mode} · ${fmtN(s.n_readings)} readings · ${fmtDate(s.started_at)}</option>`).join("");
+  if (!sessions.length) { $("rp-load").textContent = "No sessions in the database yet."; return; }
+  const want = rpWant || (RP ? RP.session.session_id : sessions[0].session_id); rpWant = null;
+  sel.value = want;
+  if (!RP || RP.session.session_id !== want) loadReplay(want); else drawReplay();
+}
+$("rp-sess").onchange = () => loadReplay(+$("rp-sess").value);
+async function loadReplay(id) {
+  stopPlay();
+  $("rp-load").textContent = "Loading readings…";
+  RP = await api("/api/db/replay?session=" + id);
+  if (RP.error) { $("rp-load").textContent = RP.error; return; }
+  const g = RP.session;
+  rpGeom = { w: g.w, h: g.h, res: g.res, ox: g.ox, oy: g.oy };
+  rpLog = new Float32Array(g.w * g.h); rpBuilt = 0;
+  rpOff.width = g.w; rpOff.height = g.h; rpImg = rpOctx.createImageData(g.w, g.h);
+  // a "step" = one full servo sweep: split readings where the sweep direction flips
+  RP.steps = [0];
+  for (let i = 2; i < RP.readings.length; i++) {
+    const a = RP.readings[i - 2][1], b = RP.readings[i - 1][1], c = RP.readings[i][1];
+    if ((b - a) * (c - b) < 0) RP.steps.push(i);
+  }
+  RP.steps.push(RP.readings.length);
+  $("rp-range").max = RP.steps.length - 1;
+  rpStep = RP.steps.length - 1;
+  $("rp-range").value = rpStep;
+  $("rp-load").textContent = `${fmtN(RP.readings.length)} rows in ${RP.query_ms} ms`;
+  $("rp-sql").textContent = RP.sql;
+  $("rp-sql-meta").textContent = `Returned ${fmtN(RP.readings.length)} rows in ${RP.query_ms} ms · uses index idx_readings_session_time`;
+  rpView.fit = true;
+  buildTo(RP.steps[rpStep]);
+}
+function castRay(sx, sy, ang, r, maxr) {
+  const g = rpGeom, step = g.res * 0.5, hit = r < maxr * 0.98 && r > 0.02, free = hit ? r - g.res : Math.min(r, 1.5);
+  for (let d = 0; d < free; d += step) {
+    const ix = Math.floor((sx + d * Math.cos(ang) - g.ox) / g.res), iy = Math.floor((sy + d * Math.sin(ang) - g.oy) / g.res);
+    if (ix < 0 || iy < 0 || ix >= g.w || iy >= g.h) return;
+    const k = iy * g.w + ix; rpLog[k] = Math.max(-4, rpLog[k] - 0.18);
+  }
+  if (hit) {
+    const ix = Math.floor((sx + r * Math.cos(ang) - g.ox) / g.res), iy = Math.floor((sy + r * Math.sin(ang) - g.oy) / g.res);
+    if (ix >= 0 && iy >= 0 && ix < g.w && iy < g.h) { const k = iy * g.w + ix; rpLog[k] = Math.min(4, rpLog[k] + 0.9); }
+  }
+}
+function buildTo(n) {
+  if (n < rpBuilt) { rpLog.fill(0); rpBuilt = 0; }
+  const off = RP.sensor_offset || 0.12, maxr = RP.max_range || 3;
+  for (let i = rpBuilt; i < n; i++) {
+    const [t, servo, r, x, y, th] = RP.readings[i];
+    const sx = x + off * Math.cos(th), sy = y + off * Math.sin(th), a = th + servo;
+    for (const da of [-0.1, 0, 0.1]) castRay(sx, sy, a + da, r, maxr);
+  }
+  rpBuilt = n;
+  // paint + stats
+  const g = rpGeom, d = rpImg.data; let walls = 0, free = 0;
+  for (let iy = 0; iy < g.h; iy++) for (let ix = 0; ix < g.w; ix++) {
+    const v = rpLog[iy * g.w + ix], j = ((g.h - 1 - iy) * g.w + ix) * 4;
+    if (v > 1.2) { d[j] = 22; d[j + 1] = 32; d[j + 2] = 44; d[j + 3] = 255; walls++; }
+    else if (v < -0.6) { d[j] = 255; d[j + 1] = 255; d[j + 2] = 255; d[j + 3] = 255; free++; }
+    else d[j + 3] = 0;
+  }
+  rpOctx.putImageData(rpImg, 0, 0);
+  RP.walls = walls; RP.area = (walls + free) * g.res * g.res;
+  replayPanel(); drawReplay();
+}
+function replayPanel() {
+  const n = rpBuilt, last = RP.readings[Math.max(0, n - 1)];
+  $("rp-lbl").textContent = `Replay from the database · sweep ${rpStep} of ${RP.steps.length - 1}`;
+  $("r-rows").textContent = fmtN(n);
+  $("r-area").textContent = RP.area.toFixed(1) + " m²";
+  $("r-walls").textContent = fmtN(RP.walls);
+  $("r-pose").textContent = last ? last[3].toFixed(2) + ", " + last[4].toFixed(2) : "—";
+}
+function drawReplay() {
+  if (!RP || !rpGeom) return;
+  const v = rpView, [W, H] = v.size();
+  let bounds = null;
+  if (v.fit) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    RP.readings.forEach(p => { x0 = Math.min(x0, p[3]); y0 = Math.min(y0, p[4]); x1 = Math.max(x1, p[3]); y1 = Math.max(y1, p[4]); });
+    bounds = isFinite(x0) ? [x0 - 2.5, y0 - 2.5, x1 + 2.5, y1 + 2.5] : [rpGeom.ox, rpGeom.oy, rpGeom.ox + rpGeom.w * rpGeom.res, rpGeom.oy + rpGeom.h * rpGeom.res];
+  }
+  const keepG = G; G = rpGeom;
+  drawGridImage(v, rpOff, rpGeom, W, H, bounds);
+  const pts = []; for (let i = 0; i < rpBuilt; i += 6) pts.push([RP.readings[i][3], RP.readings[i][4]]);
+  const last = RP.readings[Math.max(0, rpBuilt - 1)];
+  if (last) { pts.push([last[3], last[4]]); drawTrail(v, pts); drawRobot(v, last[3], last[4], last[5], 0.1); }
+  G = keepG;
+}
+function setStep(k) { rpStep = Math.max(0, Math.min(RP.steps.length - 1, k)); $("rp-range").value = rpStep; buildTo(RP.steps[rpStep]); }
+$("rp-range").oninput = e => { stopPlay(); setStep(+e.target.value); };
+$("rp-prev").onclick = () => { stopPlay(); setStep(rpStep - 1); };
+$("rp-next").onclick = () => { stopPlay(); setStep(rpStep + 1); };
+function stopPlay() { clearInterval(rpTimer); rpTimer = null; $("rp-play").textContent = "Play"; }
+$("rp-play").onclick = () => {
+  if (!RP) return;
+  if (rpTimer) return stopPlay();
+  if (rpStep >= RP.steps.length - 1) setStep(0);
+  $("rp-play").textContent = "Pause";
+  rpTimer = setInterval(() => { if (rpStep >= RP.steps.length - 1) return stopPlay(); setStep(rpStep + 1); }, 160);
+};
+new ResizeObserver(() => { if (route === "replay") drawReplay(); }).observe($("rp-box"));
+
+// ======================= SQL REPORTS =======================
+let QS = null, qCur = null;
+async function enterReports() {
+  if (!QS) { QS = await api("/api/db/reports"); }
+  $("qlist").innerHTML = QS.map(q => `<button type="button" data-q="${q.id}"><span class="n">${q.id}</span><span>${esc(q.title)}${q.demo ? ' <span class="tag amber">integrity demo</span>' : ""}</span></button>`).join("");
+  $("qlist").querySelectorAll("button").forEach(b => b.onclick = () => pickQuery(+b.dataset.q, true));
+  if (qCur == null && QS.length) pickQuery(QS[0].id, true); else if (qCur != null) pickQuery(qCur, false);
+}
+function pickQuery(id, run) {
+  qCur = id; const q = QS.find(x => x.id === id);
+  $("qlist").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.q === id));
+  $("q-title").textContent = `${q.id}. ${q.title}`;
+  $("q-sql").textContent = q.sql;
+  $("q-run").textContent = q.demo ? "Try it (rolled back)" : "Run query";
+  $("q-meta").textContent = q.demo ? "This statement should be refused by a constraint or trigger. It runs inside a savepoint that is always rolled back." : "";
+  if (run) runQuery();
+}
+async function runQuery() {
+  const q = QS.find(x => x.id === qCur); $("q-run").setAttribute("aria-busy", "true");
+  try { await runQuery2(q); } finally { $("q-run").removeAttribute("aria-busy"); }
+}
+async function runQuery2(q) {
+  $("q-res").innerHTML = `<div class="empty">Running…</div>`;
+  const r = await api("/api/db/report?id=" + q.id);
+  if (r.error) { $("q-res").innerHTML = `<div class="result-msg bad">${esc(r.error)}</div>`; return; }
+  if (r.demo) {
+    $("q-res").innerHTML = `<div class="result-msg ${r.accepted ? "bad" : "good"}">${esc(r.message)}</div>`;
+    $("q-meta").textContent = `Ran in ${r.query_ms} ms inside SAVEPOINT demo … ROLLBACK TO demo`;
+    return;
+  }
+  $("q-meta").textContent = `${fmtN(r.rows.length)} row${r.rows.length === 1 ? "" : "s"}${r.rows.length >= 200 ? " (first 200)" : ""} in ${r.query_ms} ms`;
+  if (!r.rows.length) { $("q-res").innerHTML = `<div class="empty">The query ran but returned no rows yet. Run the robot or save a map, then try again.</div>`; return; }
+  $("q-res").innerHTML = `<div class="scroll" style="max-height:480px;overflow:auto"><table class="t"><thead><tr>${r.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${r.rows.map(row => `<tr>${row.map(v => `<td${typeof v === "number" ? ' class="num"' : ""}>${v == null ? '<span class="muted">NULL</span>' : esc(typeof v === "number" && !Number.isInteger(v) ? +v.toFixed(3) : v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+$("q-run").onclick = runQuery;
+
+// ======================= start =======================
+go(); poll(); pollLiveDb(); requestAnimationFrame(drawLive);
+if (route !== "dash" && route !== "robot") loadOverview();
+setInterval(() => { if (route !== "dash" && route !== "robot") loadOverview(); }, 15000);
+</script>
+</body>
+</html>

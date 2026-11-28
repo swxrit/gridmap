@@ -1,0 +1,583 @@
+<title>GRIDMAP Chassis Build</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  /* Layout: a step list on the left (a step bar on phones), one step on screen at a time, diagram first. */
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #16202c; --muted: #55606e; --line: #dfe3e8; --line2: #eef0f3;
+    --panel: #f3f5f8; --nav: #16202c; --nav-ink: #c7d0db; --accent: #1f5fbf; --accent-bg: #e6f0fc;
+    --warn: #8a3d06; --warn-bg: #fdf0e3; --ok: #1c7c4a; --ok-bg: #e4f4ea; --bad: #b42318; --bad-bg: #fdecea;
+    --head: "Space Grotesk", Inter, system-ui, -apple-system, sans-serif;
+    --body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #0f151c; --card: #161e27; --ink: #e6ebf1; --muted: #9aa6b4; --line: #2a3542; --line2: #212b36;
+    --panel: #1b2430; --nav: #0b1016; --nav-ink: #b7c2ce; --accent: #6ea2ef; --accent-bg: #1c2b40;
+    --warn: #f3b37a; --warn-bg: #3a2614; --ok: #7fd3a3; --ok-bg: #16301f; --bad: #f19a8f; --bad-bg: #3a1a17; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #0f151c; --card: #161e27; --ink: #e6ebf1; --muted: #9aa6b4; --line: #2a3542; --line2: #212b36;
+    --panel: #1b2430; --nav: #0b1016; --nav-ink: #b7c2ce; --accent: #6ea2ef; --accent-bg: #1c2b40;
+    --warn: #f3b37a; --warn-bg: #3a2614; --ok: #7fd3a3; --ok-bg: #16301f; --bad: #f19a8f; --bad-bg: #3a1a17; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { display: flex; min-height: 100vh; }
+  aside { flex: 0 0 280px; background: var(--nav); color: var(--nav-ink); padding-block: 24px; padding-inline: 16px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .brand { font: 600 20px var(--head); color: #fff; padding: 0 10px; }
+  .brand-sub { font-size: 13px; color: #8e9aa8; padding: 2px 10px 18px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .steps button { width: 100%; text-align: left; border: 0; background: none; color: var(--nav-ink); padding: 9px 10px; border-radius: 8px;
+    display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14.5px; min-height: 44px; transition: background-color .15s; }
+  .steps button:hover { background: #1f2c3b; color: #fff; }
+  .steps button.on { background: #1f5fbf; color: #fff; }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #4a5a6c; display: grid; place-items: center;
+    font: 600 12.5px var(--body); font-variant-numeric: tabular-nums; }
+  .steps button.on .num { border-color: #fff; }
+  .steps button.done .num { background: #2e9e63; border-color: #2e9e63; color: #fff; }
+  .prog { margin: 18px 10px 0; font-size: 13px; color: #8e9aa8; }
+  .bar { height: 6px; background: #263445; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #2e9e63; width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+  main { flex: 1; min-width: 0; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .inner { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: .04em; text-transform: uppercase; }
+  h1 { margin: 2px 0 0; font: 600 28px/1.2 var(--head); text-wrap: balance; }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 68ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .card h2 { margin: 0 0 12px; font: 600 17px var(--head); }
+  .figure { background: #f3f5f8; border-radius: 10px; overflow-x: auto; border: 1px solid var(--line); }
+  .figure .t { fill: #16202c; } .figure .tm { fill: #55606e; } .figure .halo { stroke: #f3f5f8; }
+  .figure svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  ol.conn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  ol.conn li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .sw { width: 18px; height: 6px; border-radius: 3px; margin-top: 10px; }
+  .from { font-weight: 600; } .arrow { color: var(--muted); padding: 0 4px; }
+  .note { font-size: 14px; color: var(--muted); }
+  .callout { border-radius: 10px; padding: 12px 14px; font-size: 14.5px; }
+  .callout.warn { background: var(--warn-bg); color: var(--warn); }
+  .callout.ok { background: var(--ok-bg); color: var(--ok); }
+  .callout.bad { background: var(--bad-bg); color: var(--bad); }
+  .callout b { font-weight: 600; }
+  .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn { min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-weight: 500; }
+  .btn.primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .check { display: flex; gap: 10px; align-items: center; margin-left: auto; font-weight: 500; cursor: pointer; min-height: 44px; }
+  .check input { width: 22px; height: 22px; accent-color: #2e9e63; }
+  ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  code { font: 13.5px var(--mono); background: var(--line2); padding: 1px 6px; border-radius: 4px; }
+  .pins { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .pins td { padding: 9px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  .pins td:first-child { font: 600 14px var(--mono); white-space: nowrap; padding-left: 0; }
+  .pins tr:last-child td { border-bottom: 0; }
+  /* svg text uses theme tokens */
+  .t { fill: var(--ink); font-family: var(--body); }
+  .tm { fill: var(--muted); font-family: var(--body); }
+  .halo { stroke: var(--panel); }
+  .mobilebar { display: none; }
+  @media (max-width: 900px) {
+    aside { display: none; }
+    main { padding-block: 0 40px; }
+    .mobilebar { display: flex; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--nav); color: #fff;
+      margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 16px calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+      padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); gap: 10px; align-items: center; }
+    body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--nav); }
+    .mobilebar select { flex: 1; min-width: 0; min-height: 44px; border-radius: 8px; border: 0; padding: 0 10px; font: 500 16px var(--body); background: #24313f; color: #fff; }
+    .mobilebar .p { font-size: 13px; color: #b7c2ce; white-space: nowrap; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    h1 { font-size: 23px; }
+    .card { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bar i, .steps button { transition: none; } }
+  table.tests { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 520px; }
+  table.tests th, table.tests td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  table.tests th { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  table.tests td:first-child { font-family: var(--mono); color: var(--muted); width: 2em; }
+  table.tests tr:last-child td { border-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  .ok-t { color: var(--ok); font-weight: 600; } .bad-t { color: var(--bad); font-weight: 600; }
+</style>
+
+<div class="wrap">
+  <aside aria-label="Steps">
+    <div class="brand">GRIDMAP</div>
+    <div class="brand-sub">Chassis layout · wire routing</div>
+    <ol class="steps" id="steps"></ol>
+    <div class="prog"><span id="prog-t">0 of 0 done</span><div class="bar"><i id="prog-b"></i></div></div>
+  </aside>
+  <main>
+    <div class="mobilebar">
+      <label for="msel" class="p">Step</label>
+      <select id="msel"></select>
+      <span class="p" id="mprog"></span>
+    </div>
+    <div class="inner" id="page"></div>
+  </main>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- drawing kit
+const NS = "http://www.w3.org/2000/svg";
+const C = { red: "#d62828", blk: "#2b2b2b", yel: "#d9a400", org: "#f08000", brn: "#8b5a2b", grn: "#23963a", pur: "#8e44ad",
+  cyn: "#0a95aa", pnk: "#e0559a", gry: "#7a7a7a", pcb: "#1d5fa8", uno: "#0f7c78", term: "#2f8de4", pin: "#c9a227" };
+function mk(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function T(g, x, y, s, o = {}) {
+  const e = mk("text", { x, y, "font-size": o.size || 13, "font-weight": o.w || 500, "text-anchor": o.a || "start", class: o.cls || "t" }, g);
+  if (o.fill) e.setAttribute("style", "fill:" + o.fill); e.textContent = s; return e;
+}
+function R(g, x, y, w, h, fill, o = {}) { return mk("rect", { x, y, width: w, height: h, rx: o.rx ?? 6, fill, stroke: o.stroke || "rgba(0,0,0,.35)", "stroke-width": o.sw ?? 1.5 }, g); }
+function dot(g, x, y, r = 4.5, fill = C.pin) { return mk("circle", { cx: x, cy: y, r, fill, stroke: "#fff", "stroke-width": 1.5 }, g); }
+function wire(g, pts, color, o = {}) {
+  const d = "M " + pts.map(p => p.join(" ")).join(" L ");
+  mk("path", { d, fill: "none", class: "halo", "stroke-width": (o.w || 4) + 4, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  mk("path", { d, fill: "none", stroke: color, "stroke-width": o.w || 4, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": o.dash || "none" }, g);
+  pts.forEach((p, i) => { if (i === 0 || i === pts.length - 1) mk("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color, stroke: "#fff", "stroke-width": 1.5 }, g); });
+}
+function tag(g, x, y, s, color, a = "middle") {
+  const w = 7.2 * s.length + 16, x0 = a === "middle" ? x - w / 2 : a === "end" ? x - w : x;
+  R(g, x0, y - 12, w, 22, color, { rx: 11, stroke: "none" }); T(g, x0 + w / 2, y + 4, s, { size: 12, w: 600, a: "middle", fill: "#fff" });
+}
+function svg(w, h, label) { const s = mk("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label }); return s; }
+
+// ESP32 DOIT DevKit V1, USB at the bottom, real pin order
+const ESP_L = ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"];
+const ESP_R = ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"];
+function esp(g, x, y, hl = [], o = {}) {
+  const P = 24, w = 150, h = 70 + 14 * P + 30;
+  R(g, x, y, w, h, "#1c1c1c", { rx: 8 });
+  R(g, x + 40, y + 8, 70, 46, "#b9bec4", { rx: 3 }); T(g, x + 75, y + 37, "ESP32", { size: 13, w: 700, a: "middle", fill: "#333" });
+  R(g, x + 55, y + h - 10, 40, 18, "#9aa0a6", { rx: 3 }); T(g, x + 75, y + h + 24, "USB", { size: 11, w: 600, a: "middle", cls: "tm" });
+  const pins = {};
+  ESP_L.forEach((n, i) => { const py = y + 70 + i * P, on = hl.includes("L" + n);
+    dot(g, x, py, on ? 6 : 4, on ? C.pin : "#555"); T(g, x + 12, py + 4.5, n, { size: on ? 13 : 11, w: on ? 700 : 500, fill: on ? "#fff" : "#8a8a8a" }); pins["L" + n] = [x, py]; });
+  ESP_R.forEach((n, i) => { const py = y + 70 + i * P, on = hl.includes("R" + n);
+    dot(g, x + w, py, on ? 6 : 4, on ? C.pin : "#555"); T(g, x + w - 12, py + 4.5, n === "TX2" ? "TX2 (D17)" : n, { size: on ? 13 : 11, w: on ? 700 : 500, a: "end", fill: on ? "#fff" : "#8a8a8a" }); pins["R" + n] = [x + w, py]; });
+  if (o.label !== false) T(g, x + w / 2, y - 10, "ESP32 DevKit V1", { size: 13, w: 600, a: "middle" });
+  return pins;
+}
+// Uno with the HW-130 shield pressed on top (top view; positions approximate, labels match the board print)
+function shield(g, x, y, hl = []) {
+  const w = 320, h = 220;
+  R(g, x - 8, y + 8, w, h, C.uno, { rx: 10 });
+  R(g, x, y, w, h, C.pcb, { rx: 10 });
+  T(g, x + w / 2, y + h / 2 - 4, "HW-130 shield on the Uno", { size: 14, w: 700, a: "middle", fill: "#fff" });
+  const P = {};
+  const term = (k, tx, ty, left) => { const on = hl.includes(k);
+    R(g, left ? tx : tx - 30, ty - 20, 30, 40, on ? "#5fb0ff" : C.term, { rx: 3, stroke: on ? "#fff" : "rgba(0,0,0,.4)", sw: on ? 2.5 : 1.5 });
+    T(g, left ? tx + 40 : tx - 40, ty + 5, k, { size: 14, w: 700, a: left ? "start" : "end", fill: "#fff" });
+    P[k] = [left ? tx : tx, ty]; };
+  term("M1", x, y + 48, true); term("M2", x, y + 118, true); term("M4", x + w, y + 48, false); term("M3", x + w, y + 118, false);
+  // EXT_PWR + PWR jumper
+  const eon = hl.includes("EXT");
+  R(g, x, y + 160, 30, 44, eon ? "#5fb0ff" : C.term, { rx: 3, stroke: eon ? "#fff" : "rgba(0,0,0,.4)", sw: eon ? 2.5 : 1.5 });
+  T(g, x + 38, y + 176, "EXT_PWR", { size: 12, w: 700, fill: "#fff" }); T(g, x + 38, y + 196, "+  −", { size: 13, w: 700, fill: "#fff" });
+  P.EXTP = [x, y + 171]; P.EXTN = [x, y + 194];
+  const jon = hl.includes("JMP");
+  R(g, x + 110, y + 172, 30, 16, jon ? "#ffd166" : "#111", { rx: 3, stroke: jon ? "#fff" : "#000", sw: jon ? 2.5 : 1 });
+  T(g, x + 125, y + 205, "PWR jumper", { size: 11, w: 600, a: "middle", fill: "#dbe7f5" });
+  P.JMP = [x + 125, y + 172];
+  // servo headers top-left: SER1 and SERVO_2, pins − + S
+  const hdr = (name, hx, hy, key) => { R(g, hx - 6, hy - 9, 56, 18, "#111", { rx: 2, stroke: "#000", sw: 1 });
+    ["−", "+", "S"].forEach((s, i) => { const on = hl.includes(key + s); dot(g, hx + 4 + i * 18, hy, on ? 6 : 4, on ? C.pin : "#777");
+      T(g, hx + 4 + i * 18, hy + 24, s, { size: 13, w: 800, a: "middle", fill: "#fff" }); P[key + s] = [hx + 4 + i * 18, hy]; });
+    T(g, hx + 22, hy + 40, name, { size: 11, w: 700, a: "middle", fill: "#dbe7f5" }); };
+  hdr("SERVO_2", x + 70, y + 30, "S2"); hdr("SER1", x + 140, y + 30, "S1");
+  // the soldered 3 x 6 header by the analog pins: A row, +5V row, GND row
+  [["V", h - 70], ["G", h - 50], ["A", h - 30]].forEach(([k, dy]) => {
+    T(g, x + 192, y + dy + 4, k === "V" ? "+5" : k === "G" ? "Gnd" : "A0-5", { size: 11, w: 700, a: "end", fill: "#dbe7f5" });
+    for (let i = 0; i < 6; i++) { const ax = x + 200 + i * 20, key = k === "A" ? "A" + i : k + i, on = hl.includes(key);
+      dot(g, ax, y + dy, on ? 6 : 4, on ? C.pin : "#9fb8d6");
+      if (k === "A") T(g, ax, y + dy + 16, "A" + i, { size: 10.5, w: on ? 800 : 600, a: "middle", fill: on ? "#fff" : "#cfe0f3" });
+      P[key] = [ax, y + dy]; }
+  });
+  return P;
+}
+// close-up of the 3 x 6 header soldered next to A0-A5. Pin 1 of each row is the column under A0.
+function hdr3(g, x, y, o = {}) {
+  const sp = o.sp || 40, rs = o.rs || 40, hl = o.hl || [], L = o.labels;
+  const x0 = x + 90, y0 = y + 34, w = 90 + 5 * sp + 40, h = 34 + 2 * rs + (L ? 56 : 44);
+  R(g, x, y, w, h, C.pcb, { rx: 8 });
+  // the shield's board edge runs just below the A0-5 row
+  mk("line", { x1: x + 8, y1: y + h - 4, x2: x + w - 8, y2: y + h - 4, stroke: "#ffd166", "stroke-width": 3, "stroke-dasharray": "8 6" }, g);
+  const P = {};
+  [["V", "+5", "#ffb3b3"], ["G", "Gnd", "#d6dde5"], ["A", "A0-5", "#cfe0f3"]].forEach(([k, name, col], r) => {
+    const py = y0 + r * rs;
+    T(g, x + 14, py + 5, name, { size: 13, w: 800, fill: col });
+    for (let c = 0; c < 6; c++) {
+      const px = x0 + c * sp, key = k + c, on = hl.includes(key);
+      R(g, px - 13, py - 13, 26, 26, "#111", { rx: 2, stroke: on ? "#ffd166" : "#000", sw: on ? 2.5 : 1 });
+      dot(g, px, py, on ? 6 : 4, on ? C.pin : "#777");
+      if (k === "A" && !L) T(g, px, py + 25, "A" + c, { size: 11, w: 700, a: "middle", fill: "#cfe0f3" });
+      if (L && L[key]) T(g, px, py + 30, (k === "A" ? "A" + c + ": " : "") + L[key], { size: 11, w: 600, a: "middle", fill: /spare|empty/.test(L[key]) ? "#9fb8d6" : "#fff" });
+      P[key] = [px, py];
+    }
+  });
+  if (o.title) T(g, x + w / 2, y + h + 20, o.title, { size: 12.5, w: 600, a: "middle", cls: "tm" });
+  return P;
+}
+function resistor(g, x1, y1, x2, y2, label, bands) {
+  mk("line", { x1, y1, x2, y2, stroke: "#9a9a9a", "stroke-width": 2.5 }, g);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const b = mk("g", { transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+  R(b, -18, -7, 36, 14, "#e6c79c", { rx: 7, stroke: "#8a6b3f", sw: 1.2 });
+  bands.forEach((c, i) => mk("rect", { x: -11 + i * 6, y: -7, width: 3, height: 14, fill: c }, b));
+  if (label) T(g, mx + (Math.abs(ang) > 45 ? 14 : 0), my + (Math.abs(ang) > 45 ? 4 : -14), label, { size: 13, w: 800, a: Math.abs(ang) > 45 ? "start" : "middle" });
+}
+const BR_1K = ["#8b4513", "#111", "#d62828"], BR_2K = ["#d62828", "#111", "#d62828"];
+// heat-shrunk solder joint
+function joint(g, x, y) { R(g, x - 16, y - 8, 32, 16, "rgba(40,40,40,.55)", { rx: 6, stroke: "none" }); dot(g, x, y, 4, "#c9c9c9"); }
+// female jumper end (black housing) with a label above it
+function fend(g, x, y, label) { R(g, x - 12, y - 7, 24, 14, "#222", { rx: 2, stroke: "#000", sw: 1 }); T(g, x, y - 16, label, { size: 12, w: 700, a: "middle" }); }
+function hcsr(g, x, y) {
+  R(g, x, y, 200, 74, "#1e88c7", { rx: 6 });
+  [52, 148].forEach(dx => mk("circle", { cx: x + dx, cy: y + 44, r: 22, fill: "#dde2e6", stroke: "#555", "stroke-width": 3 }, g));
+  T(g, x + 100, y + 92, "HC-SR04", { size: 12.5, w: 600, a: "middle" });
+  const P = {}; ["VCC", "TRIG", "ECHO", "GND"].forEach((n, i) => { const px = x + 46 + i * 36; dot(g, px, y, 5.5);
+    T(g, px, y + 16, n, { size: 9.5, w: 700, a: "middle", fill: "#fff" }); P[n] = [px, y]; });
+  return P;
+}
+function servo(g, x, y, rev = false) {
+  R(g, x, y, 120, 56, "#2f6fd6", { rx: 6 }); mk("circle", { cx: x + 88, cy: y + 28, r: 13, fill: "#fff", stroke: "#1c4791", "stroke-width": 2 }, g);
+  T(g, x + 42, y + 33, "SG90", { size: 13, w: 700, a: "middle", fill: "#fff" });
+  const order = [["brown", C.brn], ["red", C.red], ["orange", C.org]]; if (rev) order.reverse();
+  const P = {}; order.forEach(([n, c], i) => {
+    const py = y + 12 + i * 16, px = x - 34;
+    mk("line", { x1: x, y1: py, x2: px, y2: py, stroke: c, "stroke-width": 3.5 }, g); R(g, px - 10, py - 6, 12, 12, "#222", { rx: 2, stroke: "#000", sw: 1 });
+    P[n] = [px - 10, py]; });
+  T(g, x + 60, y - 8, "SG90 servo", { size: 13, w: 600, a: "middle" });
+  return P;
+}
+function ir(g, x, y, name) {
+  R(g, x, y, 120, 70, "#2b2b2b", { rx: 6 });
+  mk("circle", { cx: x + 96, cy: y + 22, r: 8, fill: "#ddd" }, g); mk("circle", { cx: x + 96, cy: y + 48, r: 8, fill: "#111", stroke: "#888" }, g);
+  R(g, x + 52, y + 26, 22, 18, "#1d5fa8", { rx: 2, stroke: "#000", sw: 1 });
+  T(g, x + 60, y - 8, name, { size: 13, w: 600, a: "middle" });
+  const P = {}; ["VCC", "GND", "OUT"].forEach((n, i) => { const py = y + 16 + i * 19; dot(g, x, py, 5); T(g, x + 10, py + 4, n, { size: 10.5, w: 700, fill: "#fff" }); P[n] = [x, py]; });
+  return P;
+}
+function motorIcon(g, x, y, flip, label, term) {
+  // flip: gearbox on the right (true) or left (false); body runs horizontally in this icon
+  R(g, flip ? x + 50 : x, y, 50, 34, "#f4c430", { rx: 6, stroke: "#a07d00" });
+  R(g, flip ? x : x + 50, y + 4, 50, 26, "#d3d8dc", { rx: 12, stroke: "#7d858c" });
+  const tx = flip ? x - 2 : x + 102;
+  R(g, tx - 4, y + 7, 6, 7, "#b08d57", { rx: 1, stroke: "#6b532f", sw: 1 }); R(g, tx - 4, y + 20, 6, 7, "#b08d57", { rx: 1, stroke: "#6b532f", sw: 1 });
+  T(g, x + 50, y - 8, label, { size: 12.5, w: 700, a: "middle" });
+  return [[tx - 1, y + 10.5], [tx - 1, y + 23.5]];
+}
+// short labelled stub from a pin, for diagrams where a full route would cross other wires
+function stub(g, [x, y], text, color, left) { wire(g, [[x, y], [left ? x - 40 : x + 40, y]], color, { w: 4 }); T(g, left ? x - 48 : x + 48, y + 4.5, text, { size: 13, w: 600, a: left ? "end" : "start" }); }
+
+// What goes on each pin of the 3 x 6 header. Pin 1 = the column under A0.
+const HDR = {
+  A0: "ESP32 TX2", A1: "empty", A2: "empty", A3: "empty", A4: "empty", A5: "empty",
+  V0: "ESP32 VIN", V1: "HC-SR04 VCC", V2: "servo red", V3: "spare", V4: "spare", V5: "spare",
+  G0: "ESP32 GND", G1: "HC-SR04 GND", G2: "servo brown", G3: "IR left GND", G4: "IR right GND", G5: "2 kΩ leg"
+};
+
+// ---------------------------------------------------------------- chassis drawings
+// Top view of the TOP plate, roughly 2 px per mm (the real plate is about 150 x 260 mm). Front is UP.
+// Things under the top plate (motors, battery) are drawn dashed.
+const CHS = { plate: "#e2ebf3", edge: "#8aa1b6", wheel: "#2b2b2b", dim: 0.22, band: 0.55 };
+function grp(g, on = true) { return mk("g", on ? {} : { opacity: CHS.dim }, g); }
+function deck(g) {
+  [[186, 110], [538, 110], [186, 440], [538, 440]].forEach(([x, y]) => R(g, x, y, 38, 120, CHS.wheel, { rx: 10, stroke: "#111" }));
+  R(g, 230, 70, 300, 520, CHS.plate, { rx: 40, stroke: CHS.edge, sw: 2.5 });
+  [[252, 96], [508, 96], [252, 564], [508, 564]].forEach(([x, y]) => mk("circle", { cx: x, cy: y, r: 7, fill: "#c9a227", stroke: "#8a6d12", "stroke-width": 1.5 }, g));
+  T(g, 380, 36, "FRONT (servo cut-out end)", { size: 14, w: 800, a: "middle", cls: "tm" });
+  T(g, 380, 622, "BACK", { size: 14, w: 800, a: "middle", cls: "tm" });
+  T(g, 150, 340, "LEFT", { size: 14, w: 800, a: "middle", cls: "tm" }); T(g, 610, 340, "RIGHT", { size: 14, w: 800, a: "middle", cls: "tm" });
+}
+function dashed(g, x, y, w, h, color, label, lx, ly, a = "middle") {
+  mk("rect", { x, y, width: w, height: h, rx: 6, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-dasharray": "7 5" }, g);
+  if (label) T(g, lx, ly, label, { size: 12, w: 700, a, cls: "tm" });
+}
+function motorsUnder(g) {
+  dashed(g, 242, 124, 72, 40, "#c79a00", "M1", 278, 149); dashed(g, 446, 124, 72, 40, "#c79a00", "M4", 482, 149);
+  dashed(g, 242, 486, 72, 40, "#c79a00", "M2", 278, 511); dashed(g, 446, 486, 72, 40, "#c79a00", "M3", 482, 511);
+}
+function battUnder(g) { dashed(g, 300, 520, 160, 56, "#3f6fb5", "battery holder, under the top plate", 380, 553); }
+function sensorTop(g) {
+  for (const dx of [-26, 0, 26]) mk("line", { x1: 380, y1: 66, x2: 380 + dx * 1.6, y2: 44, stroke: "#9fb3c8", "stroke-width": 2, "stroke-dasharray": "4 4" }, g);
+  R(g, 336, 66, 88, 24, "#1e88c7", { rx: 4, stroke: "#0f5a87" });
+  [358, 402].forEach(cx => mk("circle", { cx, cy: 78, r: 9, fill: "#dde2e6", stroke: "#555", "stroke-width": 2 }, g));
+  R(g, 360, 92, 40, 26, "#2f6fd6", { rx: 4, stroke: "#1c4791" });
+  T(g, 548, 70, "sensor on the servo", { size: 12, w: 700 }); T(g, 548, 86, "faces forward", { size: 12, cls: "tm" });
+}
+function espTop(g) {
+  R(g, 326, 150, 108, 56, "#1c1c1c", { rx: 5, stroke: "#000" });
+  R(g, 434, 170, 12, 16, "#9aa0a6", { rx: 2, stroke: "#555" });
+  for (let i = 0; i < 15; i++) { mk("circle", { cx: 332 + i * 6.8, cy: 155, r: 1.8, fill: "#c9a227" }, g); mk("circle", { cx: 332 + i * 6.8, cy: 201, r: 1.8, fill: "#c9a227" }, g); }
+  T(g, 380, 183, "ESP32", { size: 14, w: 800, a: "middle", fill: "#fff" });
+  T(g, 456, 182, "USB", { size: 11, w: 700, cls: "tm" });
+}
+function hubTop(g) {
+  R(g, 311, 240, 138, 106, "#1f3d8a", { rx: 6, stroke: "#0f2552" });
+  for (let i = 0; i < 5; i++) { R(g, 322 + i * 11, 245, 9, 9, "#111", { rx: 1, stroke: "#000", sw: 1 }); R(g, 386 + i * 11, 245, 9, 9, "#111", { rx: 1, stroke: "#000", sw: 1 }); }
+  T(g, 346, 268, "5V", { size: 11, w: 800, a: "middle", fill: "#ef6b5b" }); T(g, 410, 268, "GND", { size: 11, w: 800, a: "middle", fill: "#b9c3cd" });
+  T(g, 380, 300, "hub", { size: 15, w: 800, a: "middle", fill: "#fff" });
+  T(g, 380, 318, "sockets face the front", { size: 10.5, w: 600, a: "middle", fill: "#dbe7f5" });
+}
+function unoTop(g) {
+  R(g, 311, 400, 138, 106, "#1d5fa8", { rx: 6, stroke: "#123d6e" });
+  R(g, 296, 410, 16, 22, "#9aa0a6", { rx: 2, stroke: "#555" }); T(g, 292, 400, "USB", { size: 11, w: 700, a: "end", cls: "tm" });
+  [["M1", 311, 424, true], ["M2", 311, 478, true], ["M4", 449, 424, false], ["M3", 449, 478, false]].forEach(([n, x, y, l]) => {
+    R(g, l ? x : x - 14, y - 12, 14, 24, "#2d8cff", { rx: 2, stroke: "#0d4fa3", sw: 1 }); T(g, l ? x + 20 : x - 20, y + 4, n, { size: 11, w: 800, a: l ? "start" : "end", fill: "#fff" }); });
+  R(g, 362, 404, 26, 9, "#111", { rx: 1, stroke: "#000", sw: 1 }); T(g, 375, 424, "SERVO_2", { size: 9.5, w: 700, a: "middle", fill: "#dbe7f5" });
+  mk("circle", { cx: 404, cy: 496, r: 4, fill: "#ffd166" }, g); T(g, 404, 487, "A0", { size: 9.5, w: 800, a: "middle", fill: "#fff" });
+  R(g, 318, 490, 20, 12, "#2d8cff", { rx: 2, stroke: "#0d4fa3", sw: 1 }); T(g, 343, 499, "EXT_PWR", { size: 9.5, w: 700, fill: "#dbe7f5" });
+  T(g, 380, 458, "Uno + motor shield", { size: 12.5, w: 800, a: "middle", fill: "#fff" });
+}
+// a wire bundle drawn as a soft wide band with a thin core line
+function band(g, pts, color, label, lp) {
+  const d = "M " + pts.map(p => p.join(" ")).join(" L ");
+  mk("path", { d, fill: "none", stroke: color, "stroke-width": 11, "stroke-opacity": CHS.band, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  mk("path", { d, fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  if (label) T(g, lp[0], lp[1], label, { size: 11.5, w: 700, a: lp[2] || "start" });
+}
+function tie(g, x, y) { mk("rect", { x: x - 9, y: y - 3, width: 18, height: 6, rx: 2, fill: "#111", transform: `rotate(-20 ${x} ${y})` }, g); }
+function slot(g, x, y) { R(g, x - 10, y - 4, 20, 8, "#b8c6d4", { rx: 4, stroke: "#8aa1b6", sw: 1 }); }
+const BANDS = {
+  motors: g => { band(g, [[300, 164], [292, 164], [292, 424], [311, 424]], "#7a7a7a"); band(g, [[300, 486], [300, 478], [311, 478]], "#7a7a7a");
+    band(g, [[460, 164], [468, 164], [468, 424], [449, 424]], "#7a7a7a"); band(g, [[460, 486], [460, 478], [449, 478]], "#7a7a7a");
+    [[292, 176], [468, 176]].forEach(p => slot(g, ...p)); [[292, 300], [468, 300], [292, 380], [468, 380]].forEach(p => tie(g, ...p)); },
+  battery: g => { band(g, [[328, 520], [328, 502]], "#d62828"); slot(g, 328, 514); },
+  feed: g => { band(g, [[368, 404], [368, 386], [300, 386], [300, 228], [346, 228], [346, 245]], "#e0712d"); tie(g, 300, 300); },
+  esphub: g => { band(g, [[370, 206], [370, 245]], "#8e44ad"); band(g, [[420, 206], [420, 245]], "#8e44ad"); },
+  sensor: g => { band(g, [[350, 118], [314, 118], [314, 236], [330, 236], [330, 245]], "#239b3a"); band(g, [[392, 118], [392, 150]], "#f77f00"); tie(g, 314, 180); },
+  command: g => { band(g, [[400, 150], [400, 136], [486, 136], [486, 516], [404, 516], [404, 500]], "#d9a400"); tie(g, 486, 300); tie(g, 486, 450); },
+};
+function topView(on = [], bands = [], extra) {
+  return () => { const s = svg(760, 640, "Top view of the robot"), g = s;
+    deck(g);
+    motorsUnder(grp(g, on.includes("motors"))); battUnder(grp(g, on.includes("battery")));
+    unoTop(grp(g, on.includes("uno"))); hubTop(grp(g, on.includes("hub"))); espTop(grp(g, on.includes("esp"))); sensorTop(grp(g, on.includes("sensor")));
+    bands.forEach(b => BANDS[b](g));
+    if (extra) extra(g);
+    return s; };
+}
+// side view of the two decks (front to the right)
+function sideView() {
+  const s = svg(760, 330, "Side view of the robot"), g = s;
+  [[150, 250], [560, 250]].forEach(([cx, cy]) => { mk("circle", { cx, cy, r: 52, fill: "#2b2b2b" }, g); mk("circle", { cx, cy, r: 24, fill: "#f4c430" }, g); });
+  R(g, 90, 196, 560, 10, "#cfdbe6", { rx: 3, stroke: "#8aa1b6" });          // bottom plate
+  R(g, 90, 116, 600, 10, "#cfdbe6", { rx: 3, stroke: "#8aa1b6" });          // top plate
+  [[110], [620]].forEach(([x]) => R(g, x, 126, 8, 70, "#c9a227", { rx: 1, stroke: "#8a6d12" }));
+  R(g, 120, 210, 90, 30, "#f4c430", { rx: 5, stroke: "#a07d00" }); R(g, 530, 210, 90, 30, "#f4c430", { rx: 5, stroke: "#a07d00" });
+  T(g, 355, 292, "motors under the bottom plate", { size: 12, a: "middle", cls: "tm" });
+  R(g, 140, 160, 150, 36, "#3f6fb5", { rx: 6, stroke: "#1d3b66" }); T(g, 215, 183, "battery", { size: 13, w: 700, a: "middle", fill: "#fff" });
+  R(g, 130, 92, 120, 24, "#1d5fa8", { rx: 3, stroke: "#123d6e" }); T(g, 190, 86, "Uno + motor shield", { size: 12, w: 700, a: "middle" });
+  R(g, 290, 92, 110, 14, "#1f3d8a", { rx: 3, stroke: "#0f2552" }); R(g, 330, 106, 30, 10, "#ddd", { rx: 2, stroke: "#999" });
+  T(g, 345, 86, "hub on a foam block", { size: 12, w: 700, a: "middle" });
+  R(g, 445, 92, 70, 8, "#1c1c1c", { rx: 2 }); R(g, 465, 100, 30, 16, "#e9d7b8", { rx: 2, stroke: "#b49a6a" });
+  T(g, 480, 86, "ESP32 on a block", { size: 12, w: 700, a: "middle" });
+  R(g, 590, 86, 34, 30, "#2f6fd6", { rx: 3, stroke: "#1c4791" }); R(g, 600, 60, 12, 26, "#ddd", { rx: 2, stroke: "#999" });
+  R(g, 618, 52, 22, 44, "#1e88c7", { rx: 3, stroke: "#0f5a87" }); T(g, 650, 46, "sensor on servo", { size: 12, w: 700 });
+  T(g, 700, 140, "FRONT →", { size: 13, w: 800, a: "end", cls: "tm" });
+  T(g, 470, 172, "between the plates: battery + wires", { size: 12, a: "middle", cls: "tm" });
+  return s;
+}
+// ESP32 raised on a block so jumpers fit under its pins
+function espBlock() {
+  const s = svg(760, 300, "ESP32 on a block"), g = s;
+  R(g, 80, 240, 600, 12, "#cfdbe6", { rx: 3, stroke: "#8aa1b6" }); T(g, 380, 276, "top plate", { size: 12, a: "middle", cls: "tm" });
+  R(g, 320, 170, 120, 70, "#e9d7b8", { rx: 6, stroke: "#b49a6a" }); T(g, 380, 212, "block ~2 cm tall", { size: 12, w: 700, a: "middle" });
+  R(g, 230, 156, 300, 14, "#1c1c1c", { rx: 3 }); T(g, 380, 146, "ESP32, labels up, pins pointing down", { size: 13, w: 700, a: "middle" });
+  [250, 510].forEach(x => { R(g, x - 4, 170, 8, 14, "#c9a227", { rx: 1, stroke: "none" }); R(g, x - 7, 182, 14, 26, "#222", { rx: 2, stroke: "#000" });
+    mk("path", { d: `M ${x} 208 Q ${x} 226 ${x < 380 ? x - 40 : x + 40} 228`, fill: "none", stroke: x < 380 ? "#d62828" : "#239b3a", "stroke-width": 4 }, g); });
+  T(g, 160, 196, "jumper on a pin", { size: 12, w: 700, a: "middle" }); T(g, 600, 196, "wire bends sideways", { size: 12, w: 700, a: "middle" });
+  return s;
+}
+// servo + sensor, side view, with the slack loop
+function servoMount() {
+  const s = svg(760, 320, "Servo and sensor mount"), g = s;
+  R(g, 80, 200, 600, 12, "#cfdbe6", { rx: 3, stroke: "#8aa1b6" }); T(g, 150, 236, "top plate (front end)", { size: 12, cls: "tm" });
+  R(g, 330, 176, 70, 60, "#2f6fd6", { rx: 4, stroke: "#1c4791" }); T(g, 365, 262, "servo in the cut-out", { size: 12, w: 700, a: "middle" });
+  R(g, 318, 172, 94, 8, "#2f6fd6", { rx: 2, stroke: "#1c4791" });
+  R(g, 355, 150, 20, 22, "#ddd", { rx: 3, stroke: "#999" }); T(g, 382, 168, "horn", { size: 12, w: 700 });
+  R(g, 320, 70, 90, 80, "#1e88c7", { rx: 5, stroke: "#0f5a87" });
+  [[345, 110], [385, 110]].forEach(([cx, cy]) => mk("circle", { cx, cy, r: 16, fill: "#dde2e6", stroke: "#555", "stroke-width": 2 }, g));
+  T(g, 365, 60, "sensor stuck to the horn, eyes forward", { size: 12.5, w: 700, a: "middle" });
+  for (const dy of [-18, 0, 18]) mk("line", { x1: 412, y1: 110, x2: 520, y2: 110 + dy * 2, stroke: "#9fb3c8", "stroke-width": 2, "stroke-dasharray": "5 5" }, g);
+  T(g, 530, 114, "front", { size: 12, w: 700, cls: "tm" });
+  mk("path", { d: "M 330 140 C 250 140, 230 200, 260 200 C 300 200, 280 160, 220 175 L 150 190", fill: "none", stroke: "#239b3a", "stroke-width": 5 }, g);
+  T(g, 200, 140, "loose loop of the 4 sensor wires", { size: 12, w: 700, a: "middle" });
+  return s;
+}
+
+// ---------------------------------------------------------------- the steps
+const STEPS = [
+{
+  id: "plan", title: "The plan: what goes where", short: "The plan",
+  lede: "Boards on the top plate, battery between the plates, motors under the bottom plate. The sensor sits at the very front so nothing blocks it.",
+  draw: topView(["motors", "battery", "uno", "hub", "esp", "sensor"]),
+  tips: ["Front is the end of the top plate with the rectangular servo-sized cut-out.",
+    "Back to front on the top plate: Uno + motor shield, hub, ESP32, servo with the sensor.",
+    "The Uno lies crosswise with its USB socket facing the robot's LEFT side, so M1/M2 are on the left and M3/M4 on the right, next to their motors.",
+    "Sizes in the drawing are approximate. Use the plate's existing holes and slots that are closest to these spots."],
+},
+{
+  id: "side", title: "Side view: two decks", short: "Side view",
+  lede: "A quick look from the side, so you know which level everything goes on.",
+  draw: sideView,
+  tips: ["Bottom level (under the bottom plate): the four motors, already mounted.",
+    "Middle level (between the plates): the battery holder and the wires passing through.",
+    "Top level (on the top plate): Uno + shield, hub, ESP32 and the servo with the sensor."],
+},
+{
+  id: "batt", title: "Battery holder between the plates", short: "Battery",
+  lede: "Put the battery holder on the bottom plate at the back, so cells can be swapped from behind. Its two wires go up through the slot nearest to EXT_PWR.",
+  draw: topView(["battery", "uno"], ["battery"]),
+  tips: ["Hold it with double-sided foam tape or a zip tie through two plate slots. It must not slide when the robot turns.",
+    "The holder's red and black wires reach EXT_PWR on the shield's back-left corner. Twist them together loosely.",
+    "Do not put the cells in yet."],
+},
+{
+  id: "motors", title: "Motor wires up to the shield", short: "Motor wires",
+  lede: "Each motor has two wires. Twist each pair, bring it up through the slot next to its motor, and run it along the plate's side edge to its terminal.",
+  draw: topView(["motors", "uno"], ["motors"]),
+  tips: ["Twist each motor's two wires together, about 3 twists every 10 cm. Twisted pairs stay neat and cause less electrical noise.",
+    "Left motors go up the left side to M1 (front) and M2 (back); right motors up the right side to M4 (front) and M3 (back).",
+    "Tie each pair to a standoff or through a plate slot (the black marks). No wire may hang below the plate near a wheel: spin each wheel by hand to check.",
+    "Leave the motor wires screwed into the terminals as they are now."],
+  warn: "The loose wires in your photo hang right next to the wheels. A wire caught in a wheel can rip out a joint while driving.",
+},
+{
+  id: "uno", title: "Mount the Uno + motor shield at the back", short: "Uno at the back",
+  lede: "Crosswise on the top plate's back end, USB socket toward the robot's left side so you can still plug in a cable.",
+  draw: topView(["uno", "motors", "battery"], ["motors", "battery"]),
+  tips: ["Use the Uno's mounting holes with short standoffs or M3 screws if they line up with the plate's holes; otherwise thick double-sided foam tape under the Uno.",
+    "Nothing metal under the Uno may touch anything metal: the plate is acrylic, so foam tape or plastic spacers are fine.",
+    "Check the USB socket and the EXT_PWR screws are still easy to reach."],
+},
+{
+  id: "hub", title: "Mount the hub in the middle", short: "Hub in the middle",
+  lede: "In front of the Uno, its 5V and GND socket strips facing the front of the robot. The two feed wires from SERVO_2 run along its left side.",
+  draw: topView(["hub", "uno"], ["feed"]),
+  tips: ["The hub has long pins sticking out underneath. Stand it on a block of thick foam tape (2–3 layers) or 12 mm spacers so those pins float above the plate.",
+    "Facing the sockets forward keeps the ESP32, sensor and servo wires short.",
+    "The feed pair (SERVO_2 + and −) runs along the left side of the hub; tie it once to the left standoff."],
+},
+{
+  id: "servo", title: "Servo and sensor at the front", short: "Servo + sensor",
+  lede: "The servo drops into the front cut-out; the sensor is stuck onto the servo's horn, facing forward.",
+  draw: servoMount,
+  tips: ["Push the servo into the rectangular cut-out from above and screw or hot-glue its two ears to the plate.",
+    "Before sticking the sensor on, centre the servo: turn the horn gently by hand all the way left, then all the way right, and stop halfway.",
+    "Fix the sensor to the horn with double-sided foam tape or hot glue, eyes facing straight forward. Later, at the first power-on, the servo centres itself: if the sensor then looks a little sideways, re-stick it straight.",
+    "Leave a loose loop of about 5 cm in the sensor's four wires so the servo can swing fully left and right without pulling them."],
+},
+{
+  id: "esp", title: "ESP32 on a block, pins down", short: "ESP32 on a block",
+  lede: "The jumpers push onto the ESP32's pins from below, so the board needs about 2 cm of space under it. Raise it on a small block.",
+  draw: espBlock,
+  tips: ["Any small block works: a piece of eraser, wood or stacked foam tape, about 2 cm tall and narrower than the gap between the two pin rows.",
+    "Stick the block to the plate between the hub and the servo, then stick the ESP32 on top with its labels facing up.",
+    "Turn it crosswise with the USB socket toward the robot's right side, so you can plug in a cable for uploads.",
+    "That way its VIN, GND and D26 pins face back toward the hub, and D23 and TX2 face the front."],
+},
+{
+  id: "route", title: "Plug in and route the wires", short: "Route the wires",
+  lede: "Now plug in the wires exactly as in the proto board guide's steps 9 to 13. This picture shows which way each group should run.",
+  draw: topView(["uno", "hub", "esp", "sensor"], ["feed", "esphub", "sensor", "command"]),
+  table: [["Purple bands", "ESP32 ↔ hub: VIN, GND, D26 (short, straight back)"], ["Green band", "sensor's 4 wires: down the left of the ESP32 to the hub and the ESP32"],
+    ["Orange band", "feed pair from SERVO_2, up the hub's left side"], ["Short orange", "servo orange to ESP32 D23"],
+    ["Yellow band", "command wire: ESP32 TX2 down the right side to the shield's A0 hole"]],
+  tips: ["The proto board guide is at https://claude.ai/artifact/VpQ28dx1d3ZzKw6hCWvnev (steps 9 to 13 show every wire end).",
+    "Keep the yellow command wire away from the motor wires: run it on the opposite side of the board stack, as drawn."],
+},
+{
+  id: "tidy", title: "Tidy up", short: "Tidy up",
+  lede: "Ten minutes of tidying saves hours of hunting a wire that fell out.",
+  draw: topView(["motors", "battery", "uno", "hub", "esp", "sensor"], ["motors", "battery", "feed", "esphub", "sensor", "command"]),
+  body: () => `<div class="cols">
+    <div class="card"><h2>Do</h2><ul class="plain">
+      <li>Tape or zip-tie each bundle every 5–8 cm, and to a standoff where it passes one (black marks).</li>
+      <li>Fold extra jumper length in a flat S shape and tape it; do not coil it tightly.</li>
+      <li>Put a tape flag on the ESP32 VIN wire saying <b>USB: unplug me</b>.</li>
+      <li>Push every jumper fully home, then give each a gentle tug.</li>
+    </ul></div>
+    <div class="card"><h2>Check</h2><ul class="plain">
+      <li>Spin each wheel by hand: nothing rubs or catches.</li>
+      <li>Turn the servo horn left and right by hand: the sensor wires follow without pulling.</li>
+      <li>The Uno's USB, the ESP32's USB and the battery are all reachable.</li>
+      <li>No bare metal (resistor legs, pins) touches another board or a standoff.</li>
+    </ul></div>
+  </div>`
+},
+{
+  id: "final", title: "Check, then power on", short: "Power on",
+  lede: "This is step 14 of the proto board guide, now that the robot is assembled. Battery still out for the checks.",
+  body: () => `<div class="cols">
+    <div class="card"><h2>Check before power</h2><ul class="plain">
+      <li>Sensor ECHO goes to hub pin 1, never straight to the ESP32.</li>
+      <li>The hub's 5V sockets hold only: the feed, ESP32 VIN, sensor VCC, servo red.</li>
+      <li>Battery red to EXT_PWR +, black to EXT_PWR −, PWR jumper on.</li>
+      <li>The battery pack reads 7.4–8.4 V on your meter before you put it in.</li>
+    </ul></div>
+    <div class="card"><h2>First power-on</h2><ul class="plain">
+      <li>Put the robot on a box so the wheels spin in the air. Put the cells in.</li>
+      <li>The LEDs on the Uno, ESP32 and hub light; the servo moves to the centre.</li>
+      <li>On the laptop, in <code>gridmap_latest/gridmap</code>, run <code>.venv/bin/python -m gridmap robot</code>. The dashboard shows the robot connected.</li>
+      <li>On Live control, hold forward and note any wheel that turns backwards; tell Claude, it is a one-line fix.</li>
+    </ul></div>
+  </div>
+  <div class="callout ok"><b>If anything gets hot</b> or the ESP32 keeps restarting when the servo moves, take a cell out at once and tell Claude.</div>`
+},
+];
+
+// ---------------------------------------------------------------- page
+const DONE_KEY = "gridmap-chassis-done";
+let done = {};
+try { done = JSON.parse(localStorage.getItem(DONE_KEY) || "{}") || {}; } catch (e) { done = {}; }
+const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify(done)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let cur = 0;
+function navList() {
+  const ol = document.getElementById("steps"), sel = document.getElementById("msel");
+  ol.innerHTML = STEPS.map((s, i) => `<li><button type="button" data-i="${i}" class="${i === cur ? "on" : ""} ${done[s.id] ? "done" : ""}" ${i === cur ? 'aria-current="step"' : ""}>
+    <span class="num">${done[s.id] ? "✓" : i}</span><span>${esc(s.short)}</span></button></li>`).join("");
+  ol.querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+  sel.innerHTML = STEPS.map((s, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${i}. ${esc(s.short)}${done[s.id] ? " ✓" : ""}</option>`).join("");
+  const n = STEPS.filter(s => done[s.id]).length;
+  document.getElementById("prog-t").textContent = `${n} of ${STEPS.length} steps ticked`;
+  document.getElementById("prog-b").style.transform = `scaleX(${n / STEPS.length})`;
+  document.getElementById("mprog").textContent = `${n}/${STEPS.length} done`;
+}
+document.getElementById("msel").onchange = e => go(+e.target.value);
+function render() {
+  const s = STEPS[cur], page = document.getElementById("page");
+  let h = `<div><div class="eyebrow">Step ${cur} of ${STEPS.length - 1}</div><h1>${esc(s.title)}</h1><p class="lede">${esc(s.lede)}</p></div>`;
+  if (s.draw) h += `<div class="figure" id="fig"></div>`;
+  if (s.conns || s.tips) {
+    h += `<div class="cols">`;
+    if (s.conns) h += `<div class="card"><h2>Connect</h2><ol class="conn">${s.conns.map(([c, a, b]) =>
+      `<li><span class="sw" style="background:${c}"></span><span><span class="from">${esc(a)}</span><span class="arrow">→</span>${esc(b)}</span></li>`).join("")}</ol></div>`;
+    if (s.tips) h += `<div class="card"><h2>Good to know</h2><ul class="plain">${s.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+    h += `</div>`;
+  }
+  if (s.table) h += `<div class="card"><table class="pins"><tbody>${s.table.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>`;
+  if (s.warn) h += `<div class="callout warn"><b>Careful:</b> ${esc(s.warn)}</div>`;
+  if (s.body) h += s.body();
+  h += `<div class="nav"><button type="button" class="btn" id="prev" ${cur === 0 ? "disabled" : ""}>Previous</button>
+    <button type="button" class="btn primary" id="next" ${cur === STEPS.length - 1 ? "disabled" : ""}>Next step</button>
+    <label class="check"><input type="checkbox" id="donebox" ${done[s.id] ? "checked" : ""}> I've done this step</label></div>`;
+  page.innerHTML = h;
+  if (s.draw) document.getElementById("fig").appendChild(s.draw());
+  document.getElementById("prev").onclick = () => go(cur - 1);
+  document.getElementById("next").onclick = () => go(cur + 1);
+  document.getElementById("donebox").onchange = e => { done[s.id] = e.target.checked; saveDone(); navList(); };
+  navList();
+}
+function go(i, fromHash) {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  if (!fromHash) { try { history.replaceState(null, "", "#" + STEPS[cur].id); } catch (e) { location.hash = STEPS[cur].id; } }
+  render(); window.scrollTo(0, 0);
+}
+function fromHash() { const id = location.hash.replace("#", ""); const i = STEPS.findIndex(s => s.id === id); return i < 0 ? 0 : i; }
+window.addEventListener("hashchange", () => go(fromHash(), true));
+go(fromHash(), true);
+</script>

@@ -1,0 +1,605 @@
+<title>GRIDMAP Wiring Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+  /* Layout: a step list on the left (a step bar on phones), one step on screen at a time, diagram first. */
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #16202c; --muted: #55606e; --line: #dfe3e8; --line2: #eef0f3;
+    --panel: #f3f5f8; --nav: #16202c; --nav-ink: #c7d0db; --accent: #1f5fbf; --accent-bg: #e6f0fc;
+    --warn: #8a3d06; --warn-bg: #fdf0e3; --ok: #1c7c4a; --ok-bg: #e4f4ea; --bad: #b42318; --bad-bg: #fdecea;
+    --head: "Space Grotesk", Inter, system-ui, -apple-system, sans-serif;
+    --body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #0f151c; --card: #161e27; --ink: #e6ebf1; --muted: #9aa6b4; --line: #2a3542; --line2: #212b36;
+    --panel: #1b2430; --nav: #0b1016; --nav-ink: #b7c2ce; --accent: #6ea2ef; --accent-bg: #1c2b40;
+    --warn: #f3b37a; --warn-bg: #3a2614; --ok: #7fd3a3; --ok-bg: #16301f; --bad: #f19a8f; --bad-bg: #3a1a17; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #0f151c; --card: #161e27; --ink: #e6ebf1; --muted: #9aa6b4; --line: #2a3542; --line2: #212b36;
+    --panel: #1b2430; --nav: #0b1016; --nav-ink: #b7c2ce; --accent: #6ea2ef; --accent-bg: #1c2b40;
+    --warn: #f3b37a; --warn-bg: #3a2614; --ok: #7fd3a3; --ok-bg: #16301f; --bad: #f19a8f; --bad-bg: #3a1a17; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { display: flex; min-height: 100vh; }
+  aside { flex: 0 0 280px; background: var(--nav); color: var(--nav-ink); padding-block: 24px; padding-inline: 16px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .brand { font: 600 20px var(--head); color: #fff; padding: 0 10px; }
+  .brand-sub { font-size: 13px; color: #8e9aa8; padding: 2px 10px 18px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .steps button { width: 100%; text-align: left; border: 0; background: none; color: var(--nav-ink); padding: 9px 10px; border-radius: 8px;
+    display: flex; gap: 10px; align-items: center; cursor: pointer; font-size: 14.5px; min-height: 44px; transition: background-color .15s; }
+  .steps button:hover { background: #1f2c3b; color: #fff; }
+  .steps button.on { background: #1f5fbf; color: #fff; }
+  .num { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #4a5a6c; display: grid; place-items: center;
+    font: 600 12.5px var(--body); font-variant-numeric: tabular-nums; }
+  .steps button.on .num { border-color: #fff; }
+  .steps button.done .num { background: #2e9e63; border-color: #2e9e63; color: #fff; }
+  .prog { margin: 18px 10px 0; font-size: 13px; color: #8e9aa8; }
+  .bar { height: 6px; background: #263445; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #2e9e63; width: 100%; transform: scaleX(0); transform-origin: left; transition: transform .2s; }
+  main { flex: 1; min-width: 0; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .inner { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--accent); letter-spacing: .04em; text-transform: uppercase; }
+  h1 { margin: 2px 0 0; font: 600 28px/1.2 var(--head); text-wrap: balance; }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 68ch; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .card h2 { margin: 0 0 12px; font: 600 17px var(--head); }
+  .figure { background: #f3f5f8; border-radius: 10px; overflow-x: auto; border: 1px solid var(--line); }
+  .figure .t { fill: #16202c; } .figure .tm { fill: #55606e; } .figure .halo { stroke: #f3f5f8; }
+  .figure svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  ol.conn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  ol.conn li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .sw { width: 18px; height: 6px; border-radius: 3px; margin-top: 10px; }
+  .from { font-weight: 600; } .arrow { color: var(--muted); padding: 0 4px; }
+  .note { font-size: 14px; color: var(--muted); }
+  .callout { border-radius: 10px; padding: 12px 14px; font-size: 14.5px; }
+  .callout.warn { background: var(--warn-bg); color: var(--warn); }
+  .callout.ok { background: var(--ok-bg); color: var(--ok); }
+  .callout.bad { background: var(--bad-bg); color: var(--bad); }
+  .callout b { font-weight: 600; }
+  .nav { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn { min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-weight: 500; }
+  .btn.primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .check { display: flex; gap: 10px; align-items: center; margin-left: auto; font-weight: 500; cursor: pointer; min-height: 44px; }
+  .check input { width: 22px; height: 22px; accent-color: #2e9e63; }
+  ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  code { font: 13.5px var(--mono); background: var(--line2); padding: 1px 6px; border-radius: 4px; }
+  .pins { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .pins td { padding: 9px 8px; border-bottom: 1px solid var(--line2); vertical-align: top; }
+  .pins td:first-child { font: 600 14px var(--mono); white-space: nowrap; padding-left: 0; }
+  .pins tr:last-child td { border-bottom: 0; }
+  /* svg text uses theme tokens */
+  .t { fill: var(--ink); font-family: var(--body); }
+  .tm { fill: var(--muted); font-family: var(--body); }
+  .halo { stroke: var(--panel); }
+  .mobilebar { display: none; }
+  @media (max-width: 900px) {
+    aside { display: none; }
+    main { padding-block: 0 40px; }
+    .mobilebar { display: flex; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--nav); color: #fff;
+      margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 16px calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+      padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); gap: 10px; align-items: center; }
+    body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--nav); }
+    .mobilebar select { flex: 1; min-width: 0; min-height: 44px; border-radius: 8px; border: 0; padding: 0 10px; font: 500 16px var(--body); background: #24313f; color: #fff; }
+    .mobilebar .p { font-size: 13px; color: #b7c2ce; white-space: nowrap; }
+    .cols { grid-template-columns: minmax(0, 1fr); }
+    h1 { font-size: 23px; }
+    .card { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bar i, .steps button { transition: none; } }
+</style>
+
+<div class="wrap">
+  <aside aria-label="Steps">
+    <div class="brand">GRIDMAP</div>
+    <div class="brand-sub">Wiring guide · no breadboard</div>
+    <ol class="steps" id="steps"></ol>
+    <div class="prog"><span id="prog-t">0 of 0 done</span><div class="bar"><i id="prog-b"></i></div></div>
+  </aside>
+  <main>
+    <div class="mobilebar">
+      <label for="msel" class="p">Step</label>
+      <select id="msel"></select>
+      <span class="p" id="mprog"></span>
+    </div>
+    <div class="inner" id="page"></div>
+  </main>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- drawing kit
+const NS = "http://www.w3.org/2000/svg";
+const C = { red: "#d62828", blk: "#2b2b2b", yel: "#d9a400", org: "#f08000", brn: "#8b5a2b", grn: "#23963a", pur: "#8e44ad",
+  cyn: "#0a95aa", pnk: "#e0559a", gry: "#7a7a7a", pcb: "#1d5fa8", uno: "#0f7c78", term: "#2f8de4", pin: "#c9a227" };
+function mk(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+function T(g, x, y, s, o = {}) {
+  const e = mk("text", { x, y, "font-size": o.size || 13, "font-weight": o.w || 500, "text-anchor": o.a || "start", class: o.cls || "t" }, g);
+  if (o.fill) e.setAttribute("style", "fill:" + o.fill); e.textContent = s; return e;
+}
+function R(g, x, y, w, h, fill, o = {}) { return mk("rect", { x, y, width: w, height: h, rx: o.rx ?? 6, fill, stroke: o.stroke || "rgba(0,0,0,.35)", "stroke-width": o.sw ?? 1.5 }, g); }
+function dot(g, x, y, r = 4.5, fill = C.pin) { return mk("circle", { cx: x, cy: y, r, fill, stroke: "#fff", "stroke-width": 1.5 }, g); }
+function wire(g, pts, color, o = {}) {
+  const d = "M " + pts.map(p => p.join(" ")).join(" L ");
+  mk("path", { d, fill: "none", class: "halo", "stroke-width": (o.w || 4) + 4, "stroke-linejoin": "round", "stroke-linecap": "round" }, g);
+  mk("path", { d, fill: "none", stroke: color, "stroke-width": o.w || 4, "stroke-linejoin": "round", "stroke-linecap": "round", "stroke-dasharray": o.dash || "none" }, g);
+  pts.forEach((p, i) => { if (i === 0 || i === pts.length - 1) mk("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color, stroke: "#fff", "stroke-width": 1.5 }, g); });
+}
+function tag(g, x, y, s, color, a = "middle") {
+  const w = 7.2 * s.length + 16, x0 = a === "middle" ? x - w / 2 : a === "end" ? x - w : x;
+  R(g, x0, y - 12, w, 22, color, { rx: 11, stroke: "none" }); T(g, x0 + w / 2, y + 4, s, { size: 12, w: 600, a: "middle", fill: "#fff" });
+}
+function svg(w, h, label) { const s = mk("svg", { viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": label }); return s; }
+
+// ESP32 DOIT DevKit V1, USB at the bottom, real pin order
+const ESP_L = ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"];
+const ESP_R = ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"];
+function esp(g, x, y, hl = [], o = {}) {
+  const P = 24, w = 150, h = 70 + 14 * P + 30;
+  R(g, x, y, w, h, "#1c1c1c", { rx: 8 });
+  R(g, x + 40, y + 8, 70, 46, "#b9bec4", { rx: 3 }); T(g, x + 75, y + 37, "ESP32", { size: 13, w: 700, a: "middle", fill: "#333" });
+  R(g, x + 55, y + h - 10, 40, 18, "#9aa0a6", { rx: 3 }); T(g, x + 75, y + h + 24, "USB", { size: 11, w: 600, a: "middle", cls: "tm" });
+  const pins = {};
+  ESP_L.forEach((n, i) => { const py = y + 70 + i * P, on = hl.includes("L" + n);
+    dot(g, x, py, on ? 6 : 4, on ? C.pin : "#555"); T(g, x + 12, py + 4.5, n, { size: on ? 13 : 11, w: on ? 700 : 500, fill: on ? "#fff" : "#8a8a8a" }); pins["L" + n] = [x, py]; });
+  ESP_R.forEach((n, i) => { const py = y + 70 + i * P, on = hl.includes("R" + n);
+    dot(g, x + w, py, on ? 6 : 4, on ? C.pin : "#555"); T(g, x + w - 12, py + 4.5, n === "TX2" ? "TX2 (D17)" : n, { size: on ? 13 : 11, w: on ? 700 : 500, a: "end", fill: on ? "#fff" : "#8a8a8a" }); pins["R" + n] = [x + w, py]; });
+  if (o.label !== false) T(g, x + w / 2, y - 10, "ESP32 DevKit V1", { size: 13, w: 600, a: "middle" });
+  return pins;
+}
+// Uno with the HW-130 shield pressed on top (top view; positions approximate, labels match the board print)
+function shield(g, x, y, hl = []) {
+  const w = 320, h = 220;
+  R(g, x - 8, y + 8, w, h, C.uno, { rx: 10 });
+  R(g, x, y, w, h, C.pcb, { rx: 10 });
+  T(g, x + w / 2, y + h / 2 - 4, "HW-130 shield on the Uno", { size: 14, w: 700, a: "middle", fill: "#fff" });
+  const P = {};
+  const term = (k, tx, ty, left) => { const on = hl.includes(k);
+    R(g, left ? tx : tx - 30, ty - 20, 30, 40, on ? "#5fb0ff" : C.term, { rx: 3, stroke: on ? "#fff" : "rgba(0,0,0,.4)", sw: on ? 2.5 : 1.5 });
+    T(g, left ? tx + 40 : tx - 40, ty + 5, k, { size: 14, w: 700, a: left ? "start" : "end", fill: "#fff" });
+    P[k] = [left ? tx : tx, ty]; };
+  term("M1", x, y + 48, true); term("M2", x, y + 118, true); term("M4", x + w, y + 48, false); term("M3", x + w, y + 118, false);
+  // EXT_PWR + PWR jumper
+  const eon = hl.includes("EXT");
+  R(g, x, y + 160, 30, 44, eon ? "#5fb0ff" : C.term, { rx: 3, stroke: eon ? "#fff" : "rgba(0,0,0,.4)", sw: eon ? 2.5 : 1.5 });
+  T(g, x + 38, y + 176, "EXT_PWR", { size: 12, w: 700, fill: "#fff" }); T(g, x + 38, y + 196, "+  −", { size: 13, w: 700, fill: "#fff" });
+  P.EXTP = [x, y + 171]; P.EXTN = [x, y + 194];
+  const jon = hl.includes("JMP");
+  R(g, x + 110, y + 172, 30, 16, jon ? "#ffd166" : "#111", { rx: 3, stroke: jon ? "#fff" : "#000", sw: jon ? 2.5 : 1 });
+  T(g, x + 125, y + 205, "PWR jumper", { size: 11, w: 600, a: "middle", fill: "#dbe7f5" });
+  P.JMP = [x + 125, y + 172];
+  // servo headers top-left: SER1 and SERVO_2, pins − + S
+  const hdr = (name, hx, hy, key) => { R(g, hx - 6, hy - 9, 56, 18, "#111", { rx: 2, stroke: "#000", sw: 1 });
+    ["−", "+", "S"].forEach((s, i) => { const on = hl.includes(key + s); dot(g, hx + 4 + i * 18, hy, on ? 6 : 4, on ? C.pin : "#777");
+      T(g, hx + 4 + i * 18, hy + 24, s, { size: 13, w: 800, a: "middle", fill: "#fff" }); P[key + s] = [hx + 4 + i * 18, hy]; });
+    T(g, hx + 22, hy + 40, name, { size: 11, w: 700, a: "middle", fill: "#dbe7f5" }); };
+  hdr("SERVO_2", x + 70, y + 30, "S2"); hdr("SER1", x + 140, y + 30, "S1");
+  // the soldered 3 x 6 header by the analog pins: A row, +5V row, GND row
+  [["V", h - 70], ["G", h - 50], ["A", h - 30]].forEach(([k, dy]) => {
+    T(g, x + 192, y + dy + 4, k === "V" ? "+5" : k === "G" ? "Gnd" : "A0-5", { size: 11, w: 700, a: "end", fill: "#dbe7f5" });
+    for (let i = 0; i < 6; i++) { const ax = x + 200 + i * 20, key = k === "A" ? "A" + i : k + i, on = hl.includes(key);
+      dot(g, ax, y + dy, on ? 6 : 4, on ? C.pin : "#9fb8d6");
+      if (k === "A") T(g, ax, y + dy + 16, "A" + i, { size: 10.5, w: on ? 800 : 600, a: "middle", fill: on ? "#fff" : "#cfe0f3" });
+      P[key] = [ax, y + dy]; }
+  });
+  return P;
+}
+// close-up of the 3 x 6 header soldered next to A0-A5. Pin 1 of each row is the column under A0.
+function hdr3(g, x, y, o = {}) {
+  const sp = o.sp || 40, rs = o.rs || 40, hl = o.hl || [], L = o.labels;
+  const x0 = x + 90, y0 = y + 34, w = 90 + 5 * sp + 40, h = 34 + 2 * rs + (L ? 56 : 44);
+  R(g, x, y, w, h, C.pcb, { rx: 8 });
+  // the shield's board edge runs just below the A0-5 row
+  mk("line", { x1: x + 8, y1: y + h - 4, x2: x + w - 8, y2: y + h - 4, stroke: "#ffd166", "stroke-width": 3, "stroke-dasharray": "8 6" }, g);
+  const P = {};
+  [["V", "+5", "#ffb3b3"], ["G", "Gnd", "#d6dde5"], ["A", "A0-5", "#cfe0f3"]].forEach(([k, name, col], r) => {
+    const py = y0 + r * rs;
+    T(g, x + 14, py + 5, name, { size: 13, w: 800, fill: col });
+    for (let c = 0; c < 6; c++) {
+      const px = x0 + c * sp, key = k + c, on = hl.includes(key);
+      R(g, px - 13, py - 13, 26, 26, "#111", { rx: 2, stroke: on ? "#ffd166" : "#000", sw: on ? 2.5 : 1 });
+      dot(g, px, py, on ? 6 : 4, on ? C.pin : "#777");
+      if (k === "A" && !L) T(g, px, py + 25, "A" + c, { size: 11, w: 700, a: "middle", fill: "#cfe0f3" });
+      if (L && L[key]) T(g, px, py + 30, (k === "A" ? "A" + c + ": " : "") + L[key], { size: 11, w: 600, a: "middle", fill: /spare|empty/.test(L[key]) ? "#9fb8d6" : "#fff" });
+      P[key] = [px, py];
+    }
+  });
+  if (o.title) T(g, x + w / 2, y + h + 20, o.title, { size: 12.5, w: 600, a: "middle", cls: "tm" });
+  return P;
+}
+function resistor(g, x1, y1, x2, y2, label, bands) {
+  mk("line", { x1, y1, x2, y2, stroke: "#9a9a9a", "stroke-width": 2.5 }, g);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const b = mk("g", { transform: `translate(${mx} ${my}) rotate(${ang})` }, g);
+  R(b, -18, -7, 36, 14, "#e6c79c", { rx: 7, stroke: "#8a6b3f", sw: 1.2 });
+  bands.forEach((c, i) => mk("rect", { x: -11 + i * 6, y: -7, width: 3, height: 14, fill: c }, b));
+  if (label) T(g, mx + (Math.abs(ang) > 45 ? 14 : 0), my + (Math.abs(ang) > 45 ? 4 : -14), label, { size: 13, w: 800, a: Math.abs(ang) > 45 ? "start" : "middle" });
+}
+const BR_1K = ["#8b4513", "#111", "#d62828"], BR_2K = ["#d62828", "#111", "#d62828"];
+// heat-shrunk solder joint
+function joint(g, x, y) { R(g, x - 16, y - 8, 32, 16, "rgba(40,40,40,.55)", { rx: 6, stroke: "none" }); dot(g, x, y, 4, "#c9c9c9"); }
+// female jumper end (black housing) with a label above it
+function fend(g, x, y, label) { R(g, x - 12, y - 7, 24, 14, "#222", { rx: 2, stroke: "#000", sw: 1 }); T(g, x, y - 16, label, { size: 12, w: 700, a: "middle" }); }
+function hcsr(g, x, y) {
+  R(g, x, y, 200, 74, "#1e88c7", { rx: 6 });
+  [52, 148].forEach(dx => mk("circle", { cx: x + dx, cy: y + 44, r: 22, fill: "#dde2e6", stroke: "#555", "stroke-width": 3 }, g));
+  T(g, x + 100, y + 92, "HC-SR04", { size: 12.5, w: 600, a: "middle" });
+  const P = {}; ["VCC", "TRIG", "ECHO", "GND"].forEach((n, i) => { const px = x + 46 + i * 36; dot(g, px, y, 5.5);
+    T(g, px, y + 16, n, { size: 9.5, w: 700, a: "middle", fill: "#fff" }); P[n] = [px, y]; });
+  return P;
+}
+function servo(g, x, y, rev = false) {
+  R(g, x, y, 120, 56, "#2f6fd6", { rx: 6 }); mk("circle", { cx: x + 88, cy: y + 28, r: 13, fill: "#fff", stroke: "#1c4791", "stroke-width": 2 }, g);
+  T(g, x + 42, y + 33, "SG90", { size: 13, w: 700, a: "middle", fill: "#fff" });
+  const order = [["brown", C.brn], ["red", C.red], ["orange", C.org]]; if (rev) order.reverse();
+  const P = {}; order.forEach(([n, c], i) => {
+    const py = y + 12 + i * 16, px = x - 34;
+    mk("line", { x1: x, y1: py, x2: px, y2: py, stroke: c, "stroke-width": 3.5 }, g); R(g, px - 10, py - 6, 12, 12, "#222", { rx: 2, stroke: "#000", sw: 1 });
+    P[n] = [px - 10, py]; });
+  T(g, x + 60, y - 8, "SG90 servo", { size: 13, w: 600, a: "middle" });
+  return P;
+}
+function ir(g, x, y, name) {
+  R(g, x, y, 120, 70, "#2b2b2b", { rx: 6 });
+  mk("circle", { cx: x + 96, cy: y + 22, r: 8, fill: "#ddd" }, g); mk("circle", { cx: x + 96, cy: y + 48, r: 8, fill: "#111", stroke: "#888" }, g);
+  R(g, x + 52, y + 26, 22, 18, "#1d5fa8", { rx: 2, stroke: "#000", sw: 1 });
+  T(g, x + 60, y - 8, name, { size: 13, w: 600, a: "middle" });
+  const P = {}; ["VCC", "GND", "OUT"].forEach((n, i) => { const py = y + 16 + i * 19; dot(g, x, py, 5); T(g, x + 10, py + 4, n, { size: 10.5, w: 700, fill: "#fff" }); P[n] = [x, py]; });
+  return P;
+}
+function motorIcon(g, x, y, flip, label, term) {
+  // flip: gearbox on the right (true) or left (false); body runs horizontally in this icon
+  R(g, flip ? x + 50 : x, y, 50, 34, "#f4c430", { rx: 6, stroke: "#a07d00" });
+  R(g, flip ? x : x + 50, y + 4, 50, 26, "#d3d8dc", { rx: 12, stroke: "#7d858c" });
+  const tx = flip ? x - 2 : x + 102;
+  R(g, tx - 4, y + 7, 6, 7, "#b08d57", { rx: 1, stroke: "#6b532f", sw: 1 }); R(g, tx - 4, y + 20, 6, 7, "#b08d57", { rx: 1, stroke: "#6b532f", sw: 1 });
+  T(g, x + 50, y - 8, label, { size: 12.5, w: 700, a: "middle" });
+  return [[tx - 1, y + 10.5], [tx - 1, y + 23.5]];
+}
+// short labelled stub from a pin, for diagrams where a full route would cross other wires
+function stub(g, [x, y], text, color, left) { wire(g, [[x, y], [left ? x - 40 : x + 40, y]], color, { w: 4 }); T(g, left ? x - 48 : x + 48, y + 4.5, text, { size: 13, w: 600, a: left ? "end" : "start" }); }
+
+// What goes on each pin of the 3 x 6 header. Pin 1 = the column under A0.
+const HDR = {
+  A0: "ESP32 TX2", A1: "empty", A2: "empty", A3: "empty", A4: "empty", A5: "empty",
+  V0: "ESP32 VIN", V1: "HC-SR04 VCC", V2: "servo red", V3: "spare", V4: "spare", V5: "spare",
+  G0: "ESP32 GND", G1: "HC-SR04 GND", G2: "servo brown", G3: "IR left GND", G4: "IR right GND", G5: "2 kΩ leg"
+};
+
+// ---------------------------------------------------------------- the steps
+const STEPS = [
+{
+  id: "parts", title: "Before you start", short: "Parts and rules",
+  lede: "Lay everything out, and keep the batteries out of the holder until the last step. Nothing should have power while you wire.",
+  body: () => `
+  <div class="cols">
+    <div class="card"><h2>What you need</h2><ul class="plain">
+      <li>Arduino Uno with the <b>HW-130</b> motor shield, with your <b>3 × 6 header</b> soldered in by A0–A5</li>
+      <li>ESP32 DevKit V1 (30 pins)</li>
+      <li>4 TT gear motors, the chassis and wheels</li>
+      <li>SG90 servo and one HC-SR04 ultrasonic sensor</li>
+      <li>2 IR obstacle sensors</li>
+      <li>2 × 18650 cells and a <b>2-cell holder</b> (cells in series)</li>
+      <li>Resistors: one <b>1 kΩ</b> and one <b>2 kΩ</b> (or three 1 kΩ: two in a line make 2 kΩ)</li>
+      <li>Female–female jumpers (about 15, plus 3 you will cut up for the pigtails) and 3 male–female for the servo plug</li>
+      <li>Soldering iron, solder, and heat-shrink tube or electrical tape</li>
+    </ul></div>
+    <div class="card"><h2>How the wiring is organised</h2><ul class="plain">
+      <li>The <b>Uno + shield</b> drives the 4 motors.</li>
+      <li>Your <b>3 × 6 header is the power hub</b>: its <b>+5V row</b> and <b>GND row</b> feed the ESP32 and every sensor. There is no breadboard.</li>
+      <li>Every connection is <b>one jumper from a pin to a pin</b>. Pins on the header, the ESP32 and the sensors are all male, so the jumpers are female–female.</li>
+      <li>Two small <b>soldered pigtails</b> do the two jobs the breadboard used to do: split 3.3 V to both IR sensors, and hold the 1 kΩ / 2 kΩ pair for ECHO.</li>
+    </ul></div>
+  </div>
+  <div class="callout warn"><b>Wire colours:</b> use red for 5V, black for ground and any other colour for signals. The colours in these diagrams are a suggestion so you can check your work, not a requirement.</div>`
+},
+{
+  id: "motors", title: "Mount the four motors", short: "Mount motors",
+  lede: "All four motors lie front-to-back. The yellow gearbox with the shaft sits at the corner by the wheel, and the silver can with the two solder tabs points to the centre.",
+  conns: [[C.gry, "Front-left motor", "corner M1 (front left)"], [C.gry, "Rear-left motor", "corner M2 (rear left)"], [C.gry, "Rear-right motor", "corner M3 (rear right)"], [C.gry, "Front-right motor", "corner M4 (front right)"]],
+  tips: ["Front motors: tabs face backward. Rear motors: tabs face forward.", "Put the screw side of the gearbox the same way on all four.", "Solder the wires to the tabs before you screw the motor down, and point the tabs inward so the wires reach the shield."],
+  draw: () => { const s = svg(760, 480, "Top view of the chassis with four motors"), g = s;
+    R(g, 230, 30, 300, 420, "#efece4", { rx: 22, stroke: "#a09a8d", sw: 2 });
+    T(g, 380, 22, "FRONT", { size: 13, w: 800, a: "middle", cls: "tm" }); T(g, 380, 474, "BACK", { size: 13, w: 800, a: "middle", cls: "tm" });
+    const mot = (left, front, label, term) => {
+      const gx = left ? 244 : 446, wx = left ? 172 : 538, gy = front ? 52 : 336, cy = front ? 148 : 266, ty = front ? 214 : 249;
+      R(g, wx, front ? 36 : 320, 50, 124, "#2b2b2b", { rx: 12 });
+      R(g, gx, gy, 70, 92, "#f4c430", { rx: 7, stroke: "#a07d00" });
+      mk("line", { x1: left ? gx : gx + 70, y1: gy + 46, x2: left ? wx + 50 : wx, y2: gy + 46, stroke: "#777", "stroke-width": 10 }, g);
+      R(g, gx + 9, cy, 52, 64, "#d3d8dc", { rx: 18, stroke: "#7d858c" });
+      R(g, gx + 18, ty, 9, 13, "#b08d57", { rx: 2, stroke: "#6b532f", sw: 1 }); R(g, gx + 43, ty, 9, 13, "#b08d57", { rx: 2, stroke: "#6b532f", sw: 1 });
+      T(g, gx + 35, gy + 52, term, { size: 22, w: 800, a: "middle", fill: "#1f4f9e" });
+      T(g, left ? 150 : 610, front ? 100 : 380, label, { size: 13, w: 700, a: left ? "end" : "start" });
+      T(g, left ? 150 : 610, front ? 118 : 398, front ? "tabs face back ↓" : "tabs face forward ↑", { size: 12, cls: "tm", a: left ? "end" : "start" });
+    };
+    mot(true, true, "Front-left", "M1"); mot(false, true, "Front-right", "M4"); mot(true, false, "Rear-left", "M2"); mot(false, false, "Rear-right", "M3");
+    T(g, 380, 236, "solder tabs point", { size: 12, a: "middle", cls: "tm" }); T(g, 380, 252, "to the centre", { size: 12, a: "middle", cls: "tm" });
+    return s; }
+},
+{
+  id: "shield", title: "Shield on the Uno, motors to the shield", short: "Motors → shield",
+  lede: "Press the HW-130 straight down onto the Uno so every pin goes in. Then screw each motor's two wires into its terminal.",
+  conns: [[C.gry, "Front-left motor (2 wires)", "M1"], [C.gry, "Rear-left motor (2 wires)", "M2"], [C.gry, "Rear-right motor (2 wires)", "M3"], [C.gry, "Front-right motor (2 wires)", "M4"]],
+  tips: ["Each M terminal is a 2-screw pair. Use the two outer screws of each block; the middle screw of a 5-screw block is GND and stays empty.", "Wire order does not matter. A wheel that spins backwards is fixed in code later, with no rewiring."],
+  draw: () => { const s = svg(760, 430, "Motor wires to the shield terminals"), g = s;
+    const P = shield(g, 220, 110, ["M1", "M2", "M3", "M4"]);
+    const fl = motorIcon(g, 30, 60, false, "Front-left"), rl = motorIcon(g, 30, 330, false, "Rear-left");
+    const fr = motorIcon(g, 630, 60, true, "Front-right"), rr = motorIcon(g, 630, 330, true, "Rear-right");
+    const two = (m, t, side) => { wire(g, [m[0], [side ? t[0] + 24 : t[0] - 24, m[0][1]], [side ? t[0] + 24 : t[0] - 24, t[1] - 8], [t[0] + (side ? -6 : 6), t[1] - 8]], C.red, { w: 3 });
+      wire(g, [m[1], [side ? t[0] + 34 : t[0] - 34, m[1][1]], [side ? t[0] + 34 : t[0] - 34, t[1] + 8], [t[0] + (side ? -6 : 6), t[1] + 8]], C.blk, { w: 3 }); };
+    two(fl, P.M1, false); two(rl, P.M2, false); two(fr, P.M4, true); two(rr, P.M3, true);
+    return s; }
+},
+{
+  id: "battery", title: "Battery holder to EXT_PWR", short: "Battery → EXT_PWR",
+  lede: "The two cells in series give about 7.4 V. It powers the motors through the shield and, through the PWR jumper, the Uno itself. Keep the cells out of the holder for now.",
+  conns: [[C.red, "Battery holder red (+)", "EXT_PWR +"], [C.blk, "Battery holder black (−)", "EXT_PWR −"]],
+  tips: ["Leave the PWR jumper ON (the small black cap next to EXT_PWR). That lets one battery run both the motors and the Uno.", "Check the + and − printed next to the EXT_PWR screws. Reversing them can destroy the shield.", "The holder must be a series holder: the spring of one slot sits at the opposite end from the spring of the other."],
+  warn: "Before the first power-on, measure the pack with your multimeter on a DC volts range above 10 V: it should read 7.4 to 8.4 V. About 3.7–4.2 V means the holder is parallel, not series.",
+  draw: () => { const s = svg(760, 430, "Battery holder wired to EXT_PWR"), g = s;
+    const P = shield(g, 260, 50, ["EXT", "JMP"]);
+    R(g, 120, 330, 300, 70, "#ececec", { rx: 10, stroke: "#777" });
+    [0, 1].forEach(i => { R(g, 134, 340 + i * 26, 272, 22, "#3f6fb5", { rx: 10, stroke: "#1d3b66" }); T(g, 270, 356 + i * 26, "18650  3.7 V", { size: 11, w: 700, a: "middle", fill: "#fff" }); });
+    T(g, 270, 420, "2-cell holder, cells in series = 7.4 V (cells out for now)", { size: 12, a: "middle", cls: "tm" });
+    wire(g, [[140, 330], [140, P.EXTP[1]], [P.EXTP[0], P.EXTP[1]]], C.red, { w: 4.5 });
+    wire(g, [[180, 330], [180, P.EXTN[1]], [P.EXTN[0], P.EXTN[1]]], C.blk, { w: 4.5 });
+    tag(g, 108, 300, "+", C.red); tag(g, 210, 300, "−", C.blk);
+    tag(g, P.JMP[0] + 100, P.JMP[1] - 4, "keep jumper ON", "#b07a00");
+    return s; }
+},
+{
+  id: "solder", title: "Solder the 3 × 6 header and test it", short: "Solder + test header",
+  lede: "The first attempt went wrong in the cleanup and the test, not the idea. Clear holes, small joints, a clean board, and a volts test instead of the beeper.",
+  body: () => `
+  <div class="cols">
+    <div class="card"><h2>Prepare</h2><ul class="plain">
+      <li>Battery out, USB out, shield off the Uno.</li>
+      <li>Clear the 18 holes by the A0-5 label: heat each one and remove the old solder with wick or a pump until you can see light through it.</li>
+      <li>Look at each copper ring. If one has lifted, that single pin will not connect; use another pin in the same row. If the <b>A0</b> ring is damaged, tell Claude: the signal can move to another pin with a small firmware change.</li>
+      <li>Keep the brass or steel-wool tip cleaner away from the board. Its loose hairs were what covered the joints last time.</li>
+    </ul></div>
+    <div class="card"><h2>Solder</h2><ul class="plain">
+      <li>Header in from the <b>top</b> (long pins up), solder on the <b>underside</b>.</li>
+      <li>Solder one corner pin, check the header is straight, then do the rest.</li>
+      <li>About 2–3 seconds per joint and a small amount of solder: each joint is a small shiny cone sitting on its own ring.</li>
+      <li>After each row, look between the pins with your phone camera zoomed in. A blob joining two rings is a bridge: drag the hot tip between them to clear it.</li>
+      <li>Finish by scrubbing the underside with isopropyl alcohol and an old toothbrush.</li>
+    </ul></div>
+  </div>
+  <div class="card"><h2>Test it (the right way)</h2><ul class="plain">
+    <li><b>Beeper, row by row:</b> each <b>+5</b> pin to SERVO_2 <b>+</b> should beep, and each <b>Gnd</b> pin to SERVO_2 <b>−</b> should beep. That proves every pin is soldered to its row.</li>
+    <li><b>Do not judge +5 to Gnd with the beeper or the Ω range.</b> The board's capacitors and chips make the meter chirp or the needle swing even when nothing is wrong. That is what looked like a short last time.</li>
+    <li><b>Instead, the volts test:</b> shield on the Uno, battery out, PWR jumper off, USB into the Mac. The Uno's ON LED lights, and DC volts from a +5 pin to a Gnd pin read <b>4.7–5.1 V</b>. That means no short.</li>
+    <li>If the Mac shows a "USB accessory needs too much power" warning, or the ON LED stays off, unplug at once: there is a bridge. Clear it and test again.</li>
+  </ul></div>
+  <div class="callout ok"><b>Then put the PWR jumper back ON.</b> The battery needs it to power the Uno at the first power-on (last step).</div>`
+},
+{
+  id: "header", title: "Your 3 × 6 header: what goes on each pin", short: "Header pin map",
+  lede: "Your board prints three rows: +5 (furthest from the edge), Gnd (middle) and A0-5 (at the board edge). Every 5 V and ground wire in this guide goes to one of these pins, so each pin gets exactly one wire.",
+  draw: () => { const s = svg(760, 310, "Pin map of the 3 by 6 header"), g = s;
+    hdr3(g, 115, 30, { sp: 80, rs: 70, labels: HDR, hl: Object.keys(HDR).filter(k => !/spare|empty/.test(HDR[k])),
+      title: "Seen from above; the dashed line is the board edge. Pin 1 is the column at the A0 end." });
+    return s; },
+  table: [["A0", "ESP32 TX2 (D17), the drive-command wire"], ["A1 to A5", "empty. A1 is the Uno's reply pin for that link, so keep it free."],
+    ["+5V row, pins 1 · 2 · 3", "ESP32 VIN · HC-SR04 VCC · servo red"], ["+5V row, pins 4 · 5 · 6", "spare"],
+    ["GND row, pins 1 · 2 · 3", "ESP32 GND · HC-SR04 GND · servo brown"], ["GND row, pins 4 · 5 · 6", "IR left GND · IR right GND · 2 kΩ leg of the ECHO pigtail"]],
+  tips: ["This drawing follows your board's print: +5, then Gnd, then A0-5 along the edge. Pin 1 of each row is the column at the A0 end.", "Pin numbers are only for keeping your work tidy. Any pin in the +5V row is the same 5 V, and any pin in the GND row is the same ground.", "Need one more 5 V or GND later? Use a spare pin, or the + and − of SERVO_2 or SER1."],
+  warn: "The +5 and Gnd rows must never touch. Check that with the USB volts test in the previous step, not with the beeper."
+},
+{
+  id: "pigtails", title: "Solder the two small pigtails", short: "Solder 2 pigtails",
+  lede: "These two short cables replace the breadboard. One splits the ESP32's 3.3 V to both IR sensors. The other carries the 1 kΩ / 2 kΩ pair that makes the sensor's 5 V ECHO safe for the ESP32.",
+  draw: () => { const s = svg(760, 430, "The 3.3 V Y-split and the ECHO divider pigtail"), g = s;
+    T(g, 20, 26, "1 · 3.3 V Y-split, for the two IR sensors", { size: 14, w: 800 });
+    fend(g, 90, 110, "ESP32 3V3"); fend(g, 640, 70, "IR left VCC"); fend(g, 640, 150, "IR right VCC");
+    wire(g, [[102, 110], [320, 110]], C.pnk, { w: 4 });
+    wire(g, [[320, 110], [380, 70], [628, 70]], C.pnk, { w: 4 }); wire(g, [[320, 110], [380, 150], [628, 150]], C.pnk, { w: 4 });
+    joint(g, 320, 110); T(g, 296, 94, "solder joint + heat-shrink", { size: 12, a: "end", cls: "tm" });
+    T(g, 20, 222, "2 · ECHO pigtail, the 1 kΩ / 2 kΩ divider", { size: 14, w: 800 });
+    fend(g, 90, 290, "HC-SR04 ECHO"); fend(g, 640, 290, "ESP32 D26"); fend(g, 640, 390, "GND row, pin 6");
+    wire(g, [[102, 290], [170, 290]], C.pur, { w: 4 });
+    resistor(g, 170, 290, 290, 290, "1 kΩ", BR_1K);
+    wire(g, [[290, 290], [628, 290]], C.pur, { w: 4 });
+    resistor(g, 400, 300, 400, 370, "2 kΩ", BR_2K);
+    wire(g, [[400, 370], [400, 390], [628, 390]], C.blk, { w: 4 });
+    joint(g, 400, 290); T(g, 380, 322, "joint on the D26 side of the 1 kΩ", { size: 12, a: "end", cls: "tm" });
+    return s; },
+  tips: ["Slide the heat-shrink onto the wire before you solder, then pull it over the joint and warm it.",
+    "Y-split: cut two female–female jumpers in half. Take three of the halves, strip 5 mm off each cut end, twist the three ends together and solder. Each leg about 15 cm.",
+    "ECHO pigtail: solder the 1 kΩ (brown-black-red) inline between the ECHO end and the D26 end. Where the 1 kΩ meets the D26 wire, solder one leg of the 2 kΩ (red-black-red). Its other leg gets a wire with a female end for the GND row.",
+    "No 2 kΩ? Solder two 1 kΩ in a line and use them as one.",
+    "Mark each end with a bit of tape: 3V3, IR L, IR R, ECHO, D26, GND. Plugging an end in the wrong place is the easiest mistake to make here."],
+  warn: "Keep the order: sensor ECHO → 1 kΩ → joint → ESP32 D26, with the 2 kΩ from the joint to GND. With the resistors swapped, D26 gets too much voltage."
+},
+{
+  id: "esppower", title: "Power the ESP32 from the header", short: "Header → ESP32 power",
+  lede: "The ESP32 runs from the shield's 5 V through its VIN pin. One wire from the +5V row and one from the GND row is all it needs.",
+  conns: [[C.red, "+5V row, pin 1", "ESP32 VIN"], [C.blk, "GND row, pin 1", "ESP32 GND (left side, just above VIN)"]],
+  tips: ["VIN and GND are the bottom two pins on the left, next to the USB socket.", "One GND wire is enough. The ESP32's right-hand GND stays empty.", "Do not use the 3V3 pin for power. 3V3 is an output that only the IR pigtail uses."],
+  warn: "This VIN wire is the one to unplug whenever the ESP32 is connected to your laptop by USB.",
+  draw: () => { const s = svg(760, 510, "Header +5V and GND rows to ESP32 VIN and GND"), g = s;
+    const H = hdr3(g, 30, 150, { hl: ["V0", "G0"] });
+    const E = esp(g, 520, 26, ["LVIN", "LGND"]);
+    wire(g, [H.V0, [100, H.V0[1]], [100, E.LVIN[1]], E.LVIN], C.red, { w: 4.5 });
+    wire(g, [H.G0, [140, H.G0[1]], [140, E.LGND[1]], E.LGND], C.blk, { w: 4.5 });
+    tag(g, 330, E.LVIN[1] + 26, "unplug this one before USB", C.red);
+    T(g, 195, 138, "your 3 × 6 header", { size: 12.5, w: 600, a: "middle", cls: "tm" });
+    return s; }
+},
+{
+  id: "signal", title: "The one signal wire: ESP32 → Uno", short: "ESP32 TX2 → A0",
+  lede: "This single wire carries every drive command from the ESP32 to the Uno. Ground is already shared through the GND row.",
+  conns: [[C.yel, "ESP32 TX2 (labelled D17 or TX2)", "header A0 (A pins, pin 1)"]],
+  tips: ["A0 is the first pin of the row at the board edge (printed A0-5).", "Leave A1 to A5 empty. A1 is driven by the Uno, so a stray wire there can upset the link.", "Nothing goes back from the Uno to the ESP32, so no resistor is needed on this wire."],
+  draw: () => { const s = svg(760, 510, "ESP32 TX2 to header A0"), g = s;
+    const E = esp(g, 40, 26, ["RTX2"]);
+    const H = hdr3(g, 400, 200, { hl: ["A0"] });
+    wire(g, [E.RTX2, [250, E.RTX2[1]], [250, 150], [470, 150], [470, H.A0[1]], H.A0], C.yel, { w: 4.5 });
+    tag(g, 360, 150, "TX2 → A0", C.yel);
+    T(g, 565, 380, "your 3 × 6 header", { size: 12.5, w: 600, a: "middle", cls: "tm" });
+    return s; }
+},
+{
+  id: "servo", title: "Servo", short: "Servo",
+  lede: "The servo sweeps the ultrasonic sensor left and right. Power comes from the header; the angle signal comes from the ESP32.",
+  conns: [[C.org, "Servo orange (signal)", "ESP32 D23"], [C.red, "Servo red", "+5V row, pin 3"], [C.brn, "Servo brown", "GND row, pin 3"]],
+  tips: ["The servo plug is female, so use male–female jumpers: the male end into the plug, the female end onto the pin.", "D23 is the top pin on the right side of the ESP32.", "Mount the sensor on the servo arm after the first power-on, when the servo has moved to its centre position, so it faces straight ahead."],
+  draw: () => { const s = svg(760, 530, "Servo wiring"), g = s;
+    const H = hdr3(g, 10, 250, { hl: ["V2", "G2"] });
+    T(g, 175, 238, "your 3 × 6 header", { size: 12.5, w: 600, a: "middle", cls: "tm" });
+    const E = esp(g, 360, 26, ["RD23"]);
+    const S = servo(g, 620, 160, true);
+    wire(g, [S.orange, [540, S.orange[1]], [540, E.RD23[1]], E.RD23], C.org, { w: 4.5 });
+    wire(g, [S.red, [550, S.red[1]], [550, 500], [200, 500], [200, H.V2[1]], H.V2], C.red, { w: 4 });
+    wire(g, [S.brown, [562, S.brown[1]], [562, 514], [160, 514], [160, H.G2[1]], H.G2], C.brn, { w: 4 });
+    tag(g, 540, 120, "D23", C.org);
+    return s; }
+},
+{
+  id: "sonar", title: "Ultrasonic sensor (HC-SR04)", short: "HC-SR04",
+  lede: "Power from the header, TRIG straight to the ESP32, and ECHO through the pigtail you made, which drops its 5 V to about 3.3 V.",
+  conns: [[C.red, "HC-SR04 VCC", "+5V row, pin 2"], [C.blk, "HC-SR04 GND", "GND row, pin 2"], [C.grn, "HC-SR04 TRIG", "ESP32 D25"],
+    [C.pur, "ECHO pigtail, ECHO end", "HC-SR04 ECHO"], [C.pur, "ECHO pigtail, D26 end", "ESP32 D26"], [C.blk, "ECHO pigtail, GND end (2 kΩ)", "GND row, pin 6"]],
+  tips: ["D25 and D26 are next to each other on the left side of the ESP32.", "The HC-SR04 pins read VCC, TRIG, ECHO, GND. Check the print, because it is easy to plug one pin off."],
+  warn: "Never connect ECHO straight to the ESP32. It always goes through the pigtail.",
+  draw: () => { const s = svg(760, 560, "HC-SR04 wiring with the ECHO pigtail"), g = s;
+    const H = hdr3(g, 20, 360, { hl: ["V1", "G1", "G5"] });
+    const S = hcsr(g, 60, 200);
+    const E = esp(g, 560, 26, ["LD25", "LD26"]);
+    wire(g, [S.VCC, [S.VCC[0], 180], [40, 180], [40, 345], [130, 345], [130, H.V1[1]], H.V1], C.red, { w: 4 });
+    wire(g, [S.GND, [S.GND[0], 180], [280, 180], [280, 345], [170, 345], [170, H.G1[1]], H.G1], C.blk, { w: 4 });
+    wire(g, [S.TRIG, [S.TRIG[0], 60], [500, 60], [500, E.LD25[1]], E.LD25], C.grn, { w: 4 });
+    wire(g, [S.ECHO, [S.ECHO[0], 100], [220, 100]], C.pur, { w: 4 });
+    resistor(g, 220, 100, 320, 100, "1 kΩ", BR_1K);
+    wire(g, [[320, 100], [480, 100], [480, E.LD26[1]], E.LD26], C.pur, { w: 4 });
+    resistor(g, 380, 110, 380, 200, "2 kΩ", BR_2K);
+    wire(g, [[380, 200], [380, H.G5[1]], H.G5], C.blk, { w: 4 });
+    joint(g, 380, 100);
+    tag(g, 330, 60, "TRIG → D25", C.grn); tag(g, 470, 142, "→ D26", C.pur, "end");
+    T(g, 394, 470, "ECHO pigtail:", { size: 12.5, w: 700 }); T(g, 394, 488, "1 kΩ inline, 2 kΩ", { size: 12.5, cls: "tm" }); T(g, 394, 506, "from the joint to GND", { size: 12.5, cls: "tm" });
+    return s; }
+},
+{
+  id: "ir", title: "IR sensors (left and right)", short: "IR sensors",
+  lede: "The two IR sensors watch the front corners and stop the robot if something is very close. They run on 3.3 V from the Y pigtail, so their signal is safe for the ESP32.",
+  conns: [[C.pnk, "3V3 pigtail, single end", "ESP32 3V3"], [C.pnk, "3V3 pigtail, two ends", "IR left VCC and IR right VCC"], [C.blk, "IR left GND", "GND row, pin 4"], [C.blk, "IR right GND", "GND row, pin 5"],
+    [C.cyn, "IR left OUT", "ESP32 D18"], [C.cyn, "IR right OUT", "ESP32 D19"]],
+  tips: ["3V3 is the bottom pin on the right of the ESP32, next to the USB socket.", "D18 and D19 are on the right side of the ESP32, a few pins below D23.", "Turn the small screw on each IR board to set how close an object must be before its LED lights."],
+  warn: "IR VCC goes to the 3V3 pigtail, never to the +5V row. At 5 V their OUT signal would be too high for the ESP32.",
+  draw: () => { const s = svg(760, 470, "IR sensor wiring"), g = s;
+    const Rr = ir(g, 170, 110, "IR right"), L = ir(g, 170, 290, "IR left");
+    stub(g, Rr.VCC, "3V3 pigtail", C.pnk, true); stub(g, Rr.GND, "GND row, pin 5", C.blk, true); stub(g, Rr.OUT, "ESP32 D19", C.cyn, true);
+    stub(g, L.VCC, "3V3 pigtail", C.pnk, true); stub(g, L.GND, "GND row, pin 4", C.blk, true); stub(g, L.OUT, "ESP32 D18", C.cyn, true);
+    const E = esp(g, 440, 26, ["RD18", "RD19", "R3V3"]);
+    stub(g, E.RD19, "IR right OUT", C.cyn, false); stub(g, E.RD18, "IR left OUT", C.cyn, false); stub(g, E.R3V3, "3V3 pigtail", C.pnk, false);
+    return s; }
+},
+{
+  id: "esppins", title: "Cheat sheet: ESP32, pin by pin", short: "Cheat sheet: ESP32",
+  lede: "Every ESP32 pin that has a wire, and where that wire goes. Pins not listed stay empty.",
+  table: [["VIN", "+5V row, pin 1"], ["GND (left, above VIN)", "GND row, pin 1"], ["D25", "HC-SR04 TRIG"], ["D26", "ECHO pigtail, D26 end"],
+    ["D23", "servo orange"], ["D18", "IR left OUT"], ["D19", "IR right OUT"], ["TX2 (D17)", "header A0"], ["3V3", "3V3 Y pigtail (both IR VCC)"], ["GND (right)", "empty"]],
+  draw: () => { const s = svg(760, 510, "ESP32 pin map"), g = s;
+    const E = esp(g, 300, 26, ["LVIN", "LGND", "LD25", "LD26", "RD23", "RD18", "RD19", "RTX2", "R3V3"]);
+    stub(g, E.LD25, "HC-SR04 TRIG", C.grn, true); stub(g, E.LD26, "ECHO pigtail (D26 end)", C.pur, true); stub(g, E.LGND, "GND row, pin 1", C.blk, true); stub(g, E.LVIN, "+5V row, pin 1", C.red, true);
+    stub(g, E.RD23, "servo orange", C.org, false); stub(g, E.RD19, "IR right OUT", C.cyn, false); stub(g, E.RD18, "IR left OUT", C.cyn, false);
+    stub(g, E.RTX2, "header A0", C.yel, false); stub(g, E.R3V3, "3V3 Y pigtail", C.pnk, false);
+    return s; }
+},
+{
+  id: "shieldpins", title: "Cheat sheet: Uno + HW-130 and the header", short: "Cheat sheet: shield",
+  lede: "Everything connected to the shield, in one place.",
+  table: [["M1", "front-left motor"], ["M2", "rear-left motor"], ["M3", "rear-right motor"], ["M4", "front-right motor"], ["EXT_PWR + / −", "battery holder red / black (2 × 18650 in series)"],
+    ["PWR jumper", "ON"], ["A0", "ESP32 TX2 (D17)"], ["A1 to A5", "empty"],
+    ["+5V row", "pin 1 ESP32 VIN · pin 2 HC-SR04 VCC · pin 3 servo red · pins 4–6 spare"],
+    ["GND row", "pin 1 ESP32 GND · pin 2 HC-SR04 GND · pin 3 servo brown · pin 4 IR left GND · pin 5 IR right GND · pin 6 ECHO pigtail 2 kΩ"],
+    ["SERVO_2, SER1", "empty (their + and − are spare 5 V and GND)"]],
+  draw: () => { const s = svg(760, 430, "Shield connections"), g = s;
+    shield(g, 220, 100, ["M1", "M2", "M3", "M4", "EXT", "JMP", "A0", "V0", "V1", "V2", "G0", "G1", "G2", "G3", "G4", "G5"]);
+    T(g, 380, 70, "Highlighted: everything that has a wire", { size: 13, a: "middle", cls: "tm" });
+    return s; }
+},
+{
+  id: "poweron", title: "Check, then power on", short: "Check and power on",
+  lede: "Go through this list once with the batteries still out. Most first-time problems are a wire on the pin next to the right one.",
+  body: () => `
+  <div class="cols">
+    <div class="card"><h2>Check before power</h2><ul class="plain">
+      <li>ECHO reaches D26 only through the pigtail's 1 kΩ, and the pigtail's 2 kΩ end is on a GND-row pin.</li>
+      <li>Both IR VCCs are on the 3V3 pigtail, not on the +5V row.</li>
+      <li>The +5V row holds only ESP32 VIN, HC-SR04 VCC and servo red.</li>
+      <li>A0 has the TX2 wire; A1 to A5 are empty.</li>
+      <li>Battery red goes to EXT_PWR +, black to EXT_PWR −. The PWR jumper is on.</li>
+      <li>Every solder joint on the pigtails is covered, and no bare metal touches the chassis or the shield.</li>
+    </ul></div>
+    <div class="card"><h2>First power-on</h2><ul class="plain">
+      <li>Lift the robot so the wheels spin in the air.</li>
+      <li>Measure the battery pack: 7.4 to 8.4 V. Then put the cells in.</li>
+      <li>The Uno's and ESP32's power LEDs light. The servo moves to the centre: now fix the sensor on its arm, facing forward.</li>
+      <li>On the laptop, in <code>gridmap_latest/gridmap</code>, run <code>.venv/bin/python -m gridmap robot</code>. The dashboard shows "Robot connected".</li>
+      <li>On <b>Live control</b>, hold the forward arrow. All four wheels should turn forward. Note any wheel that spins backwards and tell Claude; that is a one-line code change.</li>
+    </ul></div>
+  </div>
+  <div class="callout bad"><b>Uploading code later?</b> Unplug the ESP32 VIN wire (from +5V row, pin 1) before connecting the ESP32 to the laptop by USB, and plug it back for battery runs.</div>
+  <div class="callout ok"><b>If something smells hot</b> or the ESP32 keeps restarting when the servo moves, take a cell out at once. The Uno's 5V regulator is the weak point, and a buck converter is the fix.</div>`
+},
+];
+
+// ---------------------------------------------------------------- page
+const DONE_KEY = "gridmap-wiring-done";
+let done = {};
+try { done = JSON.parse(localStorage.getItem(DONE_KEY) || "{}") || {}; } catch (e) { done = {}; }
+const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify(done)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let cur = 0;
+function navList() {
+  const ol = document.getElementById("steps"), sel = document.getElementById("msel");
+  ol.innerHTML = STEPS.map((s, i) => `<li><button type="button" data-i="${i}" class="${i === cur ? "on" : ""} ${done[s.id] ? "done" : ""}" ${i === cur ? 'aria-current="step"' : ""}>
+    <span class="num">${done[s.id] ? "✓" : i}</span><span>${esc(s.short)}</span></button></li>`).join("");
+  ol.querySelectorAll("button").forEach(b => b.onclick = () => go(+b.dataset.i));
+  sel.innerHTML = STEPS.map((s, i) => `<option value="${i}" ${i === cur ? "selected" : ""}>${i}. ${esc(s.short)}${done[s.id] ? " ✓" : ""}</option>`).join("");
+  const n = STEPS.filter(s => done[s.id]).length;
+  document.getElementById("prog-t").textContent = `${n} of ${STEPS.length} steps ticked`;
+  document.getElementById("prog-b").style.transform = `scaleX(${n / STEPS.length})`;
+  document.getElementById("mprog").textContent = `${n}/${STEPS.length} done`;
+}
+document.getElementById("msel").onchange = e => go(+e.target.value);
+function render() {
+  const s = STEPS[cur], page = document.getElementById("page");
+  let h = `<div><div class="eyebrow">Step ${cur} of ${STEPS.length - 1}</div><h1>${esc(s.title)}</h1><p class="lede">${esc(s.lede)}</p></div>`;
+  if (s.draw) h += `<div class="figure" id="fig"></div>`;
+  if (s.conns || s.tips) {
+    h += `<div class="cols">`;
+    if (s.conns) h += `<div class="card"><h2>Connect</h2><ol class="conn">${s.conns.map(([c, a, b]) =>
+      `<li><span class="sw" style="background:${c}"></span><span><span class="from">${esc(a)}</span><span class="arrow">→</span>${esc(b)}</span></li>`).join("")}</ol></div>`;
+    if (s.tips) h += `<div class="card"><h2>Good to know</h2><ul class="plain">${s.tips.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+    h += `</div>`;
+  }
+  if (s.table) h += `<div class="card"><table class="pins"><tbody>${s.table.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>`;
+  if (s.warn) h += `<div class="callout warn"><b>Careful:</b> ${esc(s.warn)}</div>`;
+  if (s.body) h += s.body();
+  h += `<div class="nav"><button type="button" class="btn" id="prev" ${cur === 0 ? "disabled" : ""}>Previous</button>
+    <button type="button" class="btn primary" id="next" ${cur === STEPS.length - 1 ? "disabled" : ""}>Next step</button>
+    <label class="check"><input type="checkbox" id="donebox" ${done[s.id] ? "checked" : ""}> I've done this step</label></div>`;
+  page.innerHTML = h;
+  if (s.draw) document.getElementById("fig").appendChild(s.draw());
+  document.getElementById("prev").onclick = () => go(cur - 1);
+  document.getElementById("next").onclick = () => go(cur + 1);
+  document.getElementById("donebox").onchange = e => { done[s.id] = e.target.checked; saveDone(); navList(); };
+  navList();
+}
+function go(i, fromHash) {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  if (!fromHash) { try { history.replaceState(null, "", "#" + STEPS[cur].id); } catch (e) { location.hash = STEPS[cur].id; } }
+  render(); window.scrollTo(0, 0);
+}
+function fromHash() { const id = location.hash.replace("#", ""); const i = STEPS.findIndex(s => s.id === id); return i < 0 ? 0 : i; }
+window.addEventListener("hashchange", () => go(fromHash(), true));
+go(fromHash(), true);
+</script>

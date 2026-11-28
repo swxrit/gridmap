@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.db-wal
+*.db-shm
+.last_robot_ip
+.DS_Store
+build/
+.impeccable/

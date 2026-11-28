@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRIDMAP mission console</title>
+<link rel="icon" href="data:,">
+<style>
+  @font-face { font-family: "Barlow SC"; src: url(/fonts/BarlowSemiCondensed-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: "Barlow SC"; src: url(/fonts/BarlowSemiCondensed-Medium.ttf); font-weight: 500; }
+  @font-face { font-family: "Barlow SC"; src: url(/fonts/BarlowSemiCondensed-SemiBold.ttf); font-weight: 600; }
+  @font-face { font-family: "Barlow SC"; src: url(/fonts/BarlowSemiCondensed-Bold.ttf); font-weight: 700; }
+  :root {
+    --hull: #0b1820;      /* background */
+    --deck: #10222c;      /* panels */
+    --seam: #1d3946;      /* borders, grid */
+    --rule: #2a4b5a;
+    --ink: #cfdde4;       /* text */
+    --dim: #6f8d9b;
+    --contact: #f2a93b;   /* sonar returns */
+    --own: #5ce1e6;       /* own-ship / estimate */
+    --truth: #9be37a;     /* ground truth (sim) */
+    --alert: #ff5a4e;
+    --ok: #6fd39a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--hull); color: var(--ink);
+    font: 500 14px/1.35 "Barlow SC", "DIN Alternate", Bahnschrift, "Arial Narrow", sans-serif;
+    font-variant-numeric: tabular-nums; overflow: hidden; }
+  button, input { font: inherit; }
+  .console { display: grid; height: 100vh; grid-template-columns: minmax(0, 1fr) 372px;
+    grid-template-rows: 52px minmax(0, 1fr) 218px; gap: 1px; background: var(--seam); }
+  .pane { background: var(--deck); position: relative; min-width: 0; min-height: 0; }
+  h2 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--dim);
+    text-transform: uppercase; }
+
+  /* header */
+  header { grid-column: 1 / -1; background: var(--hull); display: flex; align-items: center;
+    padding: 0 18px; gap: 22px; border-bottom: 1px solid var(--seam); }
+  .mark { display: flex; align-items: baseline; gap: 12px; }
+  .mark b { font-size: 22px; font-weight: 700; letter-spacing: .32em; color: #e9f3f7; }
+  .mark span { color: var(--dim); font-size: 13px; }
+  .hfield { display: flex; flex-direction: column; line-height: 1.1; }
+  .hfield small { color: var(--dim); font-size: 11px; letter-spacing: .08em; }
+  .hfield strong { font-size: 16px; font-weight: 600; }
+  .grow { flex: 1; }
+  .lamps { display: flex; gap: 6px; }
+  .lamp { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--seam);
+    border-radius: 3px; font-size: 12px; font-weight: 600; letter-spacing: .1em; color: var(--dim); }
+  .lamp i { width: 8px; height: 8px; border-radius: 50%; background: #34505d; }
+  .lamp.on { color: var(--ink); } .lamp.on i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .lamp.warn i { background: var(--contact); box-shadow: 0 0 8px var(--contact); }
+  .lamp.bad { color: var(--alert); } .lamp.bad i { background: var(--alert); box-shadow: 0 0 8px var(--alert); }
+
+  /* tactical plot */
+  .plot { background: var(--hull); }
+  .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .plot .tl { position: absolute; left: 14px; top: 12px; pointer-events: none; }
+  .plot .tl h2 { color: var(--ink); }
+  .plot .tl p { margin: 2px 0 0; color: var(--dim); font-size: 13px; }
+  .readout { position: absolute; right: 14px; top: 12px; text-align: right; color: var(--dim);
+    font-size: 13px; pointer-events: none; }
+  .readout b { color: var(--ink); font-weight: 600; }
+  .plot canvas { bottom: 52px; height: calc(100% - 52px); }
+  .controls { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; display: flex; gap: 8px;
+    align-items: center; padding: 0 12px; background: var(--deck); border-top: 1px solid var(--seam); }
+  .btn { background: rgba(16, 34, 44, .92); color: var(--ink); border: 1px solid var(--rule);
+    border-radius: 3px; padding: 7px 13px; cursor: pointer; font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
+  .btn:hover { border-color: var(--own); }
+  .btn:focus-visible, input:focus-visible { outline: 2px solid var(--own); outline-offset: 1px; }
+  .btn.primary { background: var(--own); color: #06252a; border-color: var(--own); }
+  .btn.engaged { background: var(--contact); color: #2a1700; border-color: var(--contact); }
+  .btn.danger { color: var(--alert); border-color: #6b2b27; }
+  .controls input[type=text] { background: rgba(11, 24, 32, .92); color: var(--ink); border: 1px solid var(--rule);
+    border-radius: 3px; padding: 7px 10px; width: 120px; }
+  .layers { margin-left: auto; display: flex; gap: 9px; color: var(--dim); font-size: 13px; }
+  .layers label { display: flex; gap: 5px; align-items: center; cursor: pointer; }
+  .layers input { accent-color: var(--own); }
+  .toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: var(--deck);
+    border: 1px solid var(--own); color: var(--ink); padding: 7px 14px; border-radius: 3px; font-weight: 600;
+    opacity: 0; transition: opacity .25s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  /* right column */
+  .side { grid-row: 2 / 4; grid-column: 2; display: grid; grid-template-rows: 300px auto auto 1fr; gap: 1px;
+    background: var(--seam); }
+  .side > section { background: var(--deck); padding: 12px 14px; min-height: 0; }
+  .ppi { position: relative; padding: 0 !important; }
+  .ppi canvas { width: 100%; height: 100%; display: block; }
+  .ppi h2 { position: absolute; left: 14px; top: 12px; }
+  .ppi .meta { position: absolute; right: 14px; top: 11px; color: var(--dim); font-size: 12.5px; text-align: right; }
+  .ppi .meta b { color: var(--contact); font-weight: 600; }
+  .own { display: grid; grid-template-columns: 104px 1fr; gap: 12px; align-items: center; }
+  .own canvas { width: 104px; height: 104px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin-top: 8px; }
+  .kv dt { color: var(--dim); font-size: 13px; }
+  .kv dd { margin: 0; text-align: right; font-weight: 600; font-size: 15px; }
+  .batt { margin-top: 10px; height: 8px; background: #183340; border-radius: 2px; overflow: hidden; }
+  .batt i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .4s; }
+  .dbt { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .dbt td { padding: 2px 0; border-bottom: 1px solid #17303b; }
+  .dbt td:last-child { text-align: right; font-weight: 600; }
+  .dbfoot { color: var(--dim); font-size: 12px; margin-top: 7px; }
+
+  /* bottom strip */
+  .strip { grid-row: 3; grid-column: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.55fr);
+    gap: 1px; background: var(--seam); }
+  .strip > section { background: var(--deck); padding: 12px 14px 10px; position: relative; min-width: 0; }
+  .chart .val { font-size: 26px; font-weight: 600; margin-top: 4px; line-height: 1; }
+  .chart .val small { font-size: 13px; color: var(--dim); font-weight: 500; margin-left: 3px; }
+  .chart canvas { position: absolute; left: 14px; right: 14px; bottom: 10px; height: 104px; width: calc(100% - 28px); }
+  .log { overflow: hidden; }
+  .log ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; }
+  .log li { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 2px 0; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .log li span:first-child { color: var(--dim); }
+  .log li.ok span:last-child { color: var(--ok); }
+  .log li.warn span:last-child { color: var(--contact); }
+  .log li.alert span:last-child { color: var(--alert); font-weight: 600; }
+  /* touch drive pad + game controller status */
+  .dpad { position: absolute; left: 12px; bottom: 64px; display: grid; grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px); gap: 4px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .dpad button { background: rgba(16, 34, 44, .88); color: var(--ink); border: 1px solid var(--rule); border-radius: 4px;
+    font-size: 18px; cursor: pointer; touch-action: none; }
+  .dpad button.on, .dpad button:active { background: var(--own); color: #06252a; border-color: var(--own); }
+  .dpad button.halt { color: var(--alert); border-color: #6b2b27; font-size: 14px; font-weight: 700; }
+  .gp { position: absolute; left: 12px; bottom: 236px; font-size: 12px; letter-spacing: .08em; color: var(--dim);
+    pointer-events: none; }
+  .gp.on { color: var(--ok); }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+  @media (max-width: 1100px) {
+    .controls { overflow-x: auto; }
+    html, body { overflow: auto; }
+    .console { grid-template-columns: 1fr; grid-template-rows: 52px 70vh auto auto; height: auto; }
+    .side { grid-row: auto; grid-column: 1; }
+    .strip { grid-row: auto; grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="console">
+  <header>
+    <div class="mark"><b>GRIDMAP</b><span>Autonomous sonar mapping &amp; localization</span></div>
+    <div class="hfield"><small>Session</small><strong id="h-session">—</strong></div>
+    <div class="hfield"><small>Mode</small><strong id="h-mode">—</strong></div>
+    <div class="hfield"><small>Mission time</small><strong id="h-time">T+00:00</strong></div>
+    <div class="hfield"><small>Link</small><strong id="h-link">—</strong></div>
+    <div class="grow"></div>
+    <div class="lamps">
+      <span class="lamp" id="l-link"><i></i>LINK</span>
+      <span class="lamp" id="l-sonar"><i></i>SONAR</span>
+      <span class="lamp" id="l-imu"><i></i>IMU</span>
+      <span class="lamp" id="l-pf"><i></i>NAV</span>
+      <span class="lamp" id="l-db"><i></i>DB</span>
+    </div>
+    <div class="hfield" style="text-align:right"><small>UTC</small><strong id="h-utc">--:--:--</strong></div>
+  </header>
+
+  <main class="pane plot" id="plot">
+    <canvas id="map"></canvas>
+    <div class="tl"><h2>Tactical plot</h2><p id="plot-sub">Occupancy grid · 5 cm cells</p></div>
+    <div class="readout" id="readout"></div>
+    <div class="toast" id="toast"></div>
+    <div class="gp" id="gp">CONTROLLER: PRESS ANY BUTTON</div>
+    <div class="dpad" id="dpad" aria-label="Drive pad">
+      <span></span><button data-d="f" aria-label="Forward">▲</button><span></span>
+      <button data-d="l" aria-label="Turn left">◀</button><button class="halt" id="dpad-stop" aria-label="Stop">STOP</button><button data-d="r" aria-label="Turn right">▶</button>
+      <span></span><button data-d="b" aria-label="Reverse">▼</button><span></span>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="auto">Start auto-explore</button>
+      <button class="btn danger" id="stop">Halt</button>
+      <input type="text" id="mapname" placeholder="Map name" aria-label="Map name">
+      <button class="btn" id="save">Save map</button>
+      <button class="btn" id="png">Export PNG</button>
+      <button class="btn" id="kidnap" title="Teleport the simulated robot">Kidnap test</button>
+      <button class="btn" id="reloc">Re-localize</button>
+      <div class="layers">
+        <label><input type="checkbox" id="ly-plan" checked>Plan</label>
+        <label><input type="checkbox" id="ly-part" checked>Particles</label>
+        <label><input type="checkbox" id="ly-sonar" checked>Sonar</label>
+        <label><input type="checkbox" id="ly-track" checked>Track</label>
+        <label><input type="checkbox" id="ly-rings">Rings</label>
+        <label><input type="checkbox" id="ly-follow">Follow</label>
+      </div>
+    </div>
+  </main>
+
+  <aside class="side">
+    <section class="ppi"><canvas id="ppi"></canvas><h2>Sonar PPI</h2>
+      <div class="meta">Bearing <b id="ppi-brg">+0°</b><br>Range <b id="ppi-rng">—</b></div></section>
+    <section>
+      <h2>Own ship</h2>
+      <div class="own">
+        <canvas id="compass" width="208" height="208"></canvas>
+        <dl class="kv">
+          <dt>Position x</dt><dd id="o-x">—</dd>
+          <dt>Position y</dt><dd id="o-y">—</dd>
+          <dt>Heading</dt><dd id="o-h">—</dd>
+          <dt>Speed</dt><dd id="o-v">—</dd>
+          <dt>Pose σ</dt><dd id="o-s">—</dd>
+        </dl>
+      </div>
+    </section>
+    <section>
+      <h2>Power &amp; link</h2>
+      <dl class="kv">
+        <dt>Battery (2S Li-ion)</dt><dd id="p-batt">—</dd>
+        <dt>Signal</dt><dd id="p-rssi">—</dd>
+        <dt>Sonar rate</dt><dd id="p-rate">—</dd>
+        <dt>Drive command L / R</dt><dd id="p-cmd">—</dd>
+      </dl>
+      <div class="batt"><i id="p-bar"></i></div>
+    </section>
+    <section>
+      <h2>Database · SQLite</h2>
+      <table class="dbt" id="dbt"></table>
+      <div class="dbfoot" id="dbfoot">—</div>
+    </section>
+  </aside>
+
+  <div class="strip">
+    <section class="chart"><h2>Area mapped</h2><div class="val" id="c1v">0<small>m²</small></div><canvas id="c1"></canvas></section>
+    <section class="chart"><h2 id="c2t">Pose error vs truth</h2><div class="val" id="c2v">—</div><canvas id="c2"></canvas></section>
+    <section class="chart"><h2>Sonar returns</h2><div class="val" id="c3v">0<small>Hz</small></div><canvas id="c3"></canvas></section>
+    <section class="log"><h2>Event log</h2><ol id="log"></ol></section>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const C = { hull: "#0b1820", deck: "#10222c", seam: "#1d3946", rule: "#2a4b5a", ink: "#cfdde4", dim: "#6f8d9b",
+            contact: "#f2a93b", own: "#5ce1e6", truth: "#9be37a", alert: "#ff5a4e" };
+const FONT = '"Barlow SC", "DIN Alternate", Bahnschrift, sans-serif';
+let S = null, gridVersion = null, G = null;
+const off = document.createElement("canvas"), octx = off.getContext("2d");
+let imgData = null, probs = null;
+let view = { cx: null, cy: null, zoom: null };
+let speed = 0, lastPose = null, lastPoseT = 0;
+const dpr = () => window.devicePixelRatio || 1;
+
+// ======================= data =======================
+async function poll() {
+  try {
+    const r = await fetch("/api/state" + (gridVersion !== null ? "?v=" + gridVersion : ""));
+    const s = await r.json();
+    if (s.grid.data) decodeGrid(s.grid);
+    G = s.grid; S = s;
+    const now = performance.now();
+    if (lastPose) {
+      const d = Math.hypot(s.pose[0] - lastPose[0], s.pose[1] - lastPose[1]), dt = (now - lastPoseT) / 1000;
+      if (dt > 0) speed = 0.8 * speed + 0.2 * (d / dt);
+    }
+    lastPose = s.pose; lastPoseT = now;
+    if (view.cx === null) { centre(); }
+    panel();
+  } catch (e) { setLamp("l-link", "bad"); }
+  setTimeout(poll, 140);
+}
+function decodeGrid(g) {
+  const bin = atob(g.data);
+  if (!imgData || off.width !== g.w || off.height !== g.h) {
+    off.width = g.w; off.height = g.h; imgData = octx.createImageData(g.w, g.h); probs = new Uint8Array(g.w * g.h);
+  }
+  const d = imgData.data;
+  for (let i = 0, j = 0; i < bin.length; i++, j += 4) {
+    const v = bin.charCodeAt(i); probs[i] = v;
+    if (v > 120 && v < 136) { d[j + 3] = 0; continue; }              // unknown: let the hull show
+    if (v >= 136) {                                                     // free water
+      const t = (v - 136) / 119;
+      d[j] = 15 + 6 * t; d[j + 1] = 40 + 14 * t; d[j + 2] = 52 + 14 * t; d[j + 3] = 255;
+    } else {                                                            // contact / wall
+      const t = 1 - v / 120;
+      d[j] = 60 + 175 * t; d[j + 1] = 90 + 150 * t; d[j + 2] = 105 + 140 * t; d[j + 3] = 255;
+    }
+  }
+  octx.putImageData(imgData, 0, 0);
+  gridVersion = g.version;
+}
+async function pollDb() {
+  try {
+    const d = await (await fetch("/api/db/live")).json();
+    const rows = [["sonar_readings", "Sonar readings"], ["poses", "Pose track"], ["telemetry", "Telemetry"],
+                  ["events", "Events"], ["map_cells", "Map cells (saved)"]];
+    $("dbt").innerHTML = rows.map(([k, n]) => `<tr><td>${n}</td><td>${d.counts[k].toLocaleString()}</td></tr>`).join("");
+    $("dbfoot").textContent = `${d.path} · ${d.size_kb.toLocaleString()} KB · 6-table snapshot in ${d.query_ms} ms` +
+      (d.maps.length ? ` · last map #${d.maps[0][0]} “${d.maps[0][1]}”` : "");
+    dbRows = d.counts.sonar_readings;
+  } catch (e) {}
+  setTimeout(pollDb, 1500);
+}
+let dbRows = 0, dbPrev = -1, dbLive = false;
+setInterval(() => { dbLive = dbRows > dbPrev && dbPrev >= 0; dbPrev = dbRows; }, 1600);
+
+// ======================= header & panels =======================
+const fmtT = s => { s = Math.max(0, Math.floor(s)); return `T+${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+function setLamp(id, state) { $(id).className = "lamp " + (state || ""); }
+function panel() {
+  const s = S;
+  $("h-session").textContent = String(s.session_id).padStart(4, "0");
+  $("h-mode").textContent = s.mode === "mapping" ? (s.correct ? "Mapping · SLAM" : "Mapping") : "Localization · MCL";
+  $("h-time").textContent = fmtT(s.t);
+  $("h-link").textContent = s.link;
+  setLamp("l-link", s.connected ? "on" : "bad");
+  setLamp("l-sonar", s.rate > 5 ? "on" : s.rate > 0 ? "warn" : "");
+  const imu = s.source === "simulated" || (s.flags & 2);
+  setLamp("l-imu", imu ? "on" : "warn");
+  setLamp("l-pf", s.mode === "localization" ? (s.converged ? "on" : "warn") : "on");
+  setLamp("l-db", dbLive ? "on" : "warn");
+  const NAV = { scan: "initial 360° scan", follow: "frontier exploration (A*)", home: "returning to base", done: "mission complete" };
+  $("plot-sub").textContent = s.mode === "mapping"
+    ? `Occupancy grid · 5 cm cells · ${s.auto ? NAV[s.nav_state] + " · " + (s.frontiers || []).length + " frontiers" : "manual drive"}`
+    : `Monte Carlo localization · ${s.n_particles.toLocaleString()} particles · ${s.converged ? "position locked" : "searching"}`;
+  $("o-x").textContent = s.pose[0].toFixed(2) + " m";
+  $("o-y").textContent = s.pose[1].toFixed(2) + " m";
+  $("o-h").textContent = ((s.pose[2] * 180 / Math.PI + 360) % 360).toFixed(0).padStart(3, "0") + "°";
+  $("o-v").textContent = speed.toFixed(2) + " m/s";
+  $("o-s").textContent = s.uncertainty == null ? "dead reckoning" : "±" + (s.uncertainty * 100).toFixed(0) + " cm";
+  if (s.battery) {
+    const pct = Math.max(0, Math.min(1, (s.battery - 6.6) / 1.8));
+    $("p-batt").textContent = `${s.battery.toFixed(2)} V · ${(pct * 100).toFixed(0)}%`;
+    $("p-bar").style.width = (pct * 100) + "%";
+    $("p-bar").style.background = pct < .2 ? C.alert : pct < .4 ? C.contact : "#6fd39a";
+  }
+  $("p-rssi").textContent = s.source === "simulated" ? "simulated" : (s.rssi ? s.rssi + " dBm" : "—");
+  $("p-rate").textContent = s.rate.toFixed(1) + " Hz";
+  $("p-cmd").textContent = `${s.cmd[0]} / ${s.cmd[1]}`;
+  const a = $("auto");
+  a.textContent = s.auto ? "Auto-explore engaged" : "Start auto-explore";
+  a.className = "btn " + (s.auto ? "engaged" : "primary");
+  $("kidnap").style.display = s.source === "simulated" ? "" : "none";
+  $("reloc").style.display = s.mode === "localization" ? "" : "none";
+  $("save").style.display = $("mapname").style.display = s.mode === "mapping" ? "" : "none";
+  // log
+  $("log").innerHTML = s.events.slice().reverse().map(([t, lvl, txt]) =>
+    `<li class="${lvl}"><span>${fmtT(t)}</span><span>${txt.replace(/</g, "&lt;")}</span></li>`).join("");
+  // charts
+  const H = s.history;
+  const area = H.map(h => h[1]);
+  $("c1v").innerHTML = `${s.stats.explored_m2.toFixed(1)}<small>m²</small>`;
+  spark("c1", area, C.own, 0);
+  let err = H.map(h => h[3]).filter(v => v != null);
+  if (err.length) {
+    $("c2t").textContent = "Pose error vs truth";
+    const e = Math.hypot(s.pose[0] - s.truth[0], s.pose[1] - s.truth[1]);
+    $("c2v").innerHTML = `${(e * 100).toFixed(1)}<small>cm</small>`;
+    spark("c2", err.map(v => v * 100), C.truth, 0);
+  } else {
+    $("c2t").textContent = "Pose uncertainty σ";
+    const u = H.map(h => h[2]).filter(v => v != null).map(v => v * 100);
+    $("c2v").innerHTML = s.uncertainty == null ? "—" : `${(s.uncertainty * 100).toFixed(0)}<small>cm</small>`;
+    spark("c2", u, C.truth, 0);
+  }
+  $("c3v").innerHTML = `${s.rate.toFixed(1)}<small>Hz · ${s.n_readings.toLocaleString()} total</small>`;
+  spark("c3", H.map(h => h[4]), C.contact, 0);
+}
+function spark(id, vals, col, min) {
+  const cv = $(id), ctx = cv.getContext("2d"), r = dpr();
+  const W = cv.clientWidth * r, Hh = cv.clientHeight * r;
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  ctx.clearRect(0, 0, W, Hh);
+  ctx.strokeStyle = C.seam; ctx.lineWidth = 1;
+  for (let k = 1; k < 4; k++) { const y = Math.round(Hh * k / 4) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  if (vals.length < 2) return;
+  const mx = Math.max(...vals) * 1.15 || 1, mn = min ?? Math.min(...vals);
+  const X = i => i / (vals.length - 1) * W, Y = v => Hh - (v - mn) / (mx - mn || 1) * (Hh - 4) - 2;
+  const g = ctx.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, col + "55"); g.addColorStop(1, col + "00");
+  ctx.beginPath(); ctx.moveTo(0, Hh); vals.forEach((v, i) => ctx.lineTo(X(i), Y(v))); ctx.lineTo(W, Hh); ctx.fillStyle = g; ctx.fill();
+  ctx.beginPath(); vals.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)));
+  ctx.strokeStyle = col; ctx.lineWidth = 1.6 * r; ctx.stroke();
+  ctx.fillStyle = C.dim; ctx.font = `${11 * r}px ${FONT}`; ctx.textAlign = "right";
+  ctx.fillText(mx.toFixed(mx < 10 ? 1 : 0), W - 2, 11 * r);
+}
+
+// ======================= tactical plot =======================
+const cv = $("map"), ctx = cv.getContext("2d");
+function w2g(x, y) { return [(x - G.ox) / G.res, G.h - (y - G.oy) / G.res]; }
+function g2s(gx, gy) { return [(gx - view.cx) * view.zoom + cv.width / 2, (gy - view.cy) * view.zoom + cv.height / 2]; }
+function w2s(x, y) { const [a, b] = w2g(x, y); return g2s(a, b); }
+function s2w(sx, sy) { const gx = (sx - cv.width / 2) / view.zoom + view.cx, gy = (sy - cv.height / 2) / view.zoom + view.cy;
+  return [gx * G.res + G.ox, (G.h - gy) * G.res + G.oy, gx, gy]; }
+function centre() { const [a, b] = w2g(S.pose[0] + 1.6, S.pose[1] + 0.4); view.cx = a; view.cy = b; }
+let mouse = null;
+
+function drawPlot(t) {
+  const r = dpr(), W = cv.clientWidth * r, H = cv.clientHeight * r;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = C.hull; ctx.fillRect(0, 0, W, H);
+  if (!S || !G) return;
+  if (view.zoom === null) view.zoom = Math.min(W, H) / 150;
+  if ($("ly-follow").checked) { const [a, b] = w2g(S.pose[0], S.pose[1]); view.cx += (a - view.cx) * .08; view.cy += (b - view.cy) * .08; }
+  const mpx = view.zoom / G.res;
+  // 0.5 m grid, 1 m stronger, labelled
+  const [wx0, wy1] = s2w(0, 0), [wx1, wy0] = s2w(W, H);
+  ctx.lineWidth = 1;
+  for (let x = Math.ceil(wx0 * 2) / 2; x <= wx1; x += .5) {
+    const [sx] = w2s(x, 0); ctx.strokeStyle = Math.abs(x % 1) < 1e-6 ? "#173240" : "#122a35";
+    ctx.beginPath(); ctx.moveTo(Math.round(sx) + .5, 0); ctx.lineTo(Math.round(sx) + .5, H); ctx.stroke();
+  }
+  for (let y = Math.ceil(wy0 * 2) / 2; y <= wy1; y += .5) {
+    const [, sy] = w2s(0, y); ctx.strokeStyle = Math.abs(y % 1) < 1e-6 ? "#173240" : "#122a35";
+    ctx.beginPath(); ctx.moveTo(0, Math.round(sy) + .5); ctx.lineTo(W, Math.round(sy) + .5); ctx.stroke();
+  }
+  // map
+  const [x0, y0] = g2s(0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(off, x0, y0, G.w * view.zoom, G.h * view.zoom);
+  // axis labels
+  ctx.fillStyle = C.dim; ctx.font = `${11 * r}px ${FONT}`; ctx.textAlign = "center";
+  for (let x = Math.ceil(wx0); x <= wx1; x++) { const [sx] = w2s(x, 0); if (sx < W - 90 * r) ctx.fillText(x + " m", sx, H - 10 * r); }
+  ctx.textAlign = "left";
+  for (let y = Math.ceil(wy0); y <= wy1; y++) { const [, sy] = w2s(0, y); if (sy > 110 * r) ctx.fillText(y + " m", 8 * r, sy - 3 * r); }
+
+  const [rx, ry] = w2s(S.pose[0], S.pose[1]), th = S.pose[2];
+  // range rings around own ship
+  if ($("ly-rings").checked) {
+    ctx.strokeStyle = "rgba(92,225,230,.18)"; ctx.setLineDash([3 * r, 5 * r]);
+    for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.arc(rx, ry, k * mpx, 0, 2 * Math.PI); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(92,225,230,.55)"; ctx.font = `${11 * r}px ${FONT}`; ctx.textAlign = "left";
+    for (let k = 1; k <= 3; k++) ctx.fillText(k + " m", rx + k * mpx * Math.cos(-th - 0.6) + 3, ry + k * mpx * Math.sin(-th - 0.6));
+    // bearing ticks every 30 deg relative to heading
+    for (let b = 0; b < 360; b += 30) {
+      const a = -th - b * Math.PI / 180, R = 3 * mpx;
+      ctx.beginPath(); ctx.moveTo(rx + Math.cos(a) * R, ry + Math.sin(a) * R);
+      ctx.lineTo(rx + Math.cos(a) * (R + 8 * r), ry + Math.sin(a) * (R + 8 * r)); ctx.stroke();
+    }
+  }
+  // track
+  if ($("ly-track").checked && S.trail.length > 1) {
+    ctx.strokeStyle = "rgba(92,225,230,.55)"; ctx.lineWidth = 1.5 * r; ctx.beginPath();
+    S.trail.forEach((p, i) => { const [a, b] = w2s(p[0], p[1]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
+  }
+  // sonar: latest ping cone + returns
+  if ($("ly-sonar").checked) {
+    const half = 10 * Math.PI / 180;
+    S.beams.forEach((b, i) => {
+      const [sx, sy] = w2s(b[0], b[1]), a = -b[2], R = b[3] * mpx, last = i === S.beams.length - 1;
+      if (last) {
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
+        g.addColorStop(0, "rgba(242,169,59,0)"); g.addColorStop(1, "rgba(242,169,59,.35)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, R, a - half, a + half); ctx.closePath(); ctx.fill();
+      }
+      if (b[3] < 2.94) {
+        const al = .25 + .75 * (i + 1) / S.beams.length;
+        ctx.strokeStyle = `rgba(242,169,59,${al})`; ctx.lineWidth = (last ? 3 : 2) * r;
+        ctx.beginPath(); ctx.arc(sx, sy, R, a - half * .6, a + half * .6); ctx.stroke();
+      }
+    });
+  }
+  // frontiers (edges of the known world) and the planned A* route
+  if ($("ly-plan").checked) {
+    (S.frontiers || []).forEach(([x, y, n]) => {
+      const [a, b] = w2s(x, y), s = (3 + Math.min(n, 20) * 0.35) * r;
+      ctx.strokeStyle = "rgba(242,169,59,.85)"; ctx.lineWidth = 1.5 * r;
+      ctx.beginPath(); ctx.moveTo(a, b - s); ctx.lineTo(a + s, b); ctx.lineTo(a, b + s); ctx.lineTo(a - s, b); ctx.closePath(); ctx.stroke();
+    });
+    if (S.plan && S.plan.length) {
+      ctx.strokeStyle = "rgba(92,225,230,.95)"; ctx.lineWidth = 2 * r; ctx.setLineDash([6 * r, 5 * r]);
+      ctx.lineDashOffset = -(t / 40) % (11 * r);
+      ctx.beginPath(); ctx.moveTo(rx, ry);
+      S.plan.forEach(p => { const [a, b] = w2s(p[0], p[1]); ctx.lineTo(a, b); }); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.own;
+      S.plan.slice(0, -1).forEach(p => { const [a, b] = w2s(p[0], p[1]); ctx.beginPath(); ctx.arc(a, b, 2.5 * r, 0, 7); ctx.fill(); });
+    }
+    if (S.goal) {
+      const [gx, gy] = w2s(S.goal[0], S.goal[1]), q = 9 * r;
+      ctx.strokeStyle = C.own; ctx.lineWidth = 2 * r;
+      ctx.beginPath(); ctx.arc(gx, gy, q, 0, 7); ctx.moveTo(gx - q * 1.6, gy); ctx.lineTo(gx - q * .5, gy);
+      ctx.moveTo(gx + q * .5, gy); ctx.lineTo(gx + q * 1.6, gy); ctx.moveTo(gx, gy - q * 1.6); ctx.lineTo(gx, gy - q * .5);
+      ctx.moveTo(gx, gy + q * .5); ctx.lineTo(gx, gy + q * 1.6); ctx.stroke();
+      ctx.fillStyle = C.own; ctx.font = `600 ${11 * r}px ${FONT}`; ctx.textAlign = "left";
+      ctx.fillText(S.nav_state === "home" ? "BASE" : S.mode === "localization" ? "PATROL" : "FRONTIER", gx + q * 1.8, gy - 4 * r);
+    }
+  }
+  // particles
+  if ($("ly-part").checked && S.particles) {
+    ctx.fillStyle = "rgba(92,225,230,.55)";
+    S.particles.forEach(p => { const [a, b] = w2s(p[0], p[1]); ctx.fillRect(a - 1.2 * r, b - 1.2 * r, 2.4 * r, 2.4 * r); });
+  }
+  // truth ghost (simulator)
+  if (S.truth) {
+    const [tx, ty] = w2s(S.truth[0], S.truth[1]);
+    ctx.strokeStyle = C.truth; ctx.lineWidth = 1.5 * r; ctx.setLineDash([4 * r, 3 * r]);
+    ctx.beginPath(); ctx.arc(tx, ty, Math.max(7 * r, S.robot_radius * mpx), 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = C.truth; ctx.font = `600 ${11 * r}px ${FONT}`; ctx.textAlign = "left";
+    ctx.fillText("TRUTH", tx + 12 * r, ty + 18 * r);
+  }
+  // own ship glyph
+  const R = Math.max(9 * r, S.robot_radius * mpx);
+  ctx.save(); ctx.translate(rx, ry); ctx.rotate(-th);
+  ctx.fillStyle = "rgba(92,225,230,.18)"; ctx.strokeStyle = C.own; ctx.lineWidth = 2 * r;
+  ctx.beginPath(); ctx.moveTo(R * 1.25, 0); ctx.lineTo(-R * .8, R * .75); ctx.lineTo(-R * .45, 0); ctx.lineTo(-R * .8, -R * .75); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(R * 1.25, 0); ctx.lineTo(R * 2.4, 0); ctx.stroke();
+  ctx.restore();
+  // pulsing lock ring
+  const pulse = (t / 1400) % 1;
+  ctx.strokeStyle = `rgba(92,225,230,${.5 * (1 - pulse)})`; ctx.lineWidth = 1.5 * r;
+  ctx.beginPath(); ctx.arc(rx, ry, R + pulse * 22 * r, 0, 2 * Math.PI); ctx.stroke();
+  ctx.fillStyle = C.own; ctx.font = `600 ${12 * r}px ${FONT}`; ctx.textAlign = "left";
+  ctx.fillText("GRIDMAP-1", rx + R + 8 * r, ry - R - 4 * r);
+  // scale bar + north
+  ctx.fillStyle = C.dim; ctx.fillRect(W - 24 * r - mpx, H - 26 * r, mpx, 2 * r);
+  ctx.textAlign = "right"; ctx.fillText("1 m scale", W - 24 * r, H - 32 * r);
+  // cursor readout
+  if (mouse) {
+    const [mx_, my_, gx, gy] = s2w(mouse[0] * r, mouse[1] * r);
+    const ix = Math.floor(gx), iy = Math.floor(gy);
+    let st = "unknown";
+    if (probs && ix >= 0 && iy >= 0 && ix < G.w && iy < G.h) {
+      const v = probs[iy * G.w + ix]; st = v < 120 ? "wall" : v >= 136 ? "free" : "unknown";
+      const p = 1 - v / 255; st += ` · p(occ) ${p.toFixed(2)}`;
+    }
+    $("readout").innerHTML = `Cursor <b>${mx_.toFixed(2)}, ${my_.toFixed(2)} m</b><br>${st}`;
+  } else $("readout").innerHTML = "";
+}
+
+// ======================= PPI scope =======================
+const pcv = $("ppi"), pctx = pcv.getContext("2d");
+let beamAngle = 0;
+function drawPPI(t) {
+  const r = dpr(), W = pcv.clientWidth * r, H = pcv.clientHeight * r;
+  if (pcv.width !== W || pcv.height !== H) { pcv.width = W; pcv.height = H; }
+  const c = pctx; c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = "#081319"; c.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.9, Rm = Math.min(W * 0.4, H * 0.66), k = Rm / 3;
+  // scope face
+  const face = c.createRadialGradient(cx, cy, 0, cx, cy, Rm);
+  face.addColorStop(0, "#0f2a33"); face.addColorStop(1, "#0a1c23");
+  c.fillStyle = face; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, Rm, Math.PI, 2 * Math.PI); c.closePath(); c.fill();
+  c.strokeStyle = "#1f4250"; c.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) { c.beginPath(); c.arc(cx, cy, i * k, Math.PI, 2 * Math.PI); c.stroke(); }
+  c.fillStyle = C.dim; c.font = `${11 * r}px ${FONT}`; c.textAlign = "left";
+  for (let i = 1; i <= 3; i++) c.fillText(i + " m", cx + 5 * r, cy - i * k + 13 * r + (i === 3 ? 4 * r : 0));
+  for (let b = -90; b <= 90; b += 30) {
+    const a = (b - 90) * Math.PI / 180;           // 0 deg = straight up
+    c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * Rm, cy + Math.sin(a) * Rm); c.stroke();
+    c.textAlign = "center";
+    c.fillText((b > 0 ? "R" : b < 0 ? "L" : "") + Math.abs(b) + "°", cx + Math.cos(a) * (Rm + 17 * r), cy + Math.sin(a) * (Rm + 13 * r) + 4 * r);
+  }
+  if (!S) return;
+  // sweep beam eases toward the latest servo angle (servo: + = left)
+  const target = -S.servo;
+  beamAngle += (target - beamAngle) * 0.25;
+  const ba = (beamAngle - 90) * Math.PI / 180;
+  const wedge = 18 * Math.PI / 180;
+  for (let i = 0; i < 18; i++) {
+    const a0 = ba - wedge * (i + 1) / 18 * Math.sign(lastDir || 1), a1 = ba - wedge * i / 18 * Math.sign(lastDir || 1);
+    c.fillStyle = `rgba(242,169,59,${0.16 * (1 - i / 18)})`;
+    c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, Rm, Math.min(a0, a1), Math.max(a0, a1)); c.closePath(); c.fill();
+  }
+  c.strokeStyle = C.contact; c.lineWidth = 2 * r;
+  c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(ba) * Rm, cy + Math.sin(ba) * Rm); c.stroke();
+  // returns with afterglow
+  let latest = null;
+  S.sweep.forEach(([deg, rng, age]) => {
+    const fade = Math.max(0, 1 - age / 5);
+    if (fade <= 0) return;
+    const a = (-deg - 90) * Math.PI / 180;
+    if (rng >= 2.94) {
+      c.strokeStyle = `rgba(111,141,155,${.5 * fade})`; c.lineWidth = 2 * r;
+      c.beginPath(); c.arc(cx, cy, Rm - 3 * r, a - .05, a + .05); c.stroke(); return;
+    }
+    const px = cx + Math.cos(a) * rng * k, py = cy + Math.sin(a) * rng * k;
+    const g = c.createRadialGradient(px, py, 0, px, py, 14 * r);
+    g.addColorStop(0, `rgba(242,169,59,${.9 * fade})`); g.addColorStop(1, "rgba(242,169,59,0)");
+    c.fillStyle = g; c.beginPath(); c.arc(px, py, 14 * r, 0, 2 * Math.PI); c.fill();
+    c.fillStyle = `rgba(255,226,170,${fade})`; c.beginPath(); c.arc(px, py, 2.6 * r, 0, 2 * Math.PI); c.fill();
+    if (deg === S.servo) latest = rng;
+  });
+  // own ship at origin
+  c.fillStyle = C.own; c.beginPath(); c.moveTo(cx, cy - 9 * r); c.lineTo(cx - 6 * r, cy + 4 * r); c.lineTo(cx + 6 * r, cy + 4 * r); c.closePath(); c.fill();
+  $("ppi-brg").textContent = (S.servo > 0 ? "L" : S.servo < 0 ? "R" : "") + Math.abs(S.servo) + "°";
+  $("ppi-rng").textContent = latest == null ? "no echo" : latest.toFixed(2) + " m";
+}
+let lastServo = 0, lastDir = 1;
+setInterval(() => { if (S) { if (S.servo !== lastServo) lastDir = S.servo > lastServo ? -1 : 1; lastServo = S.servo; } }, 60);
+
+// ======================= compass =======================
+function drawCompass() {
+  const cv2 = $("compass"), c = cv2.getContext("2d"), W = cv2.width, cx = W / 2, R = W / 2 - 8;
+  c.clearRect(0, 0, W, W);
+  c.strokeStyle = C.rule; c.lineWidth = 2; c.beginPath(); c.arc(cx, cx, R, 0, 2 * Math.PI); c.stroke();
+  for (let d = 0; d < 360; d += 10) {
+    const a = -d * Math.PI / 180 - Math.PI / 2 + Math.PI / 2, L = d % 90 === 0 ? 16 : d % 30 === 0 ? 10 : 5;
+    const ang = -(d) * Math.PI / 180;      // world +x = east = 0 deg, CCW positive
+    c.strokeStyle = d % 90 === 0 ? C.ink : C.rule;
+    c.beginPath(); c.moveTo(cx + Math.cos(ang) * R, cx + Math.sin(ang) * R);
+    c.lineTo(cx + Math.cos(ang) * (R - L), cx + Math.sin(ang) * (R - L)); c.stroke();
+  }
+  c.fillStyle = C.dim; c.font = `600 20px ${FONT}`; c.textAlign = "center"; c.textBaseline = "middle";
+  [["+x", 0], ["+y", 90], ["−x", 180], ["−y", 270]].forEach(([t, d]) => {
+    const ang = -d * Math.PI / 180; c.fillText(t, cx + Math.cos(ang) * (R - 34), cx + Math.sin(ang) * (R - 34));
+  });
+  if (!S) return;
+  const th = -S.pose[2];
+  c.strokeStyle = C.own; c.lineWidth = 5; c.beginPath(); c.moveTo(cx, cx);
+  c.lineTo(cx + Math.cos(th) * (R - 14), cx + Math.sin(th) * (R - 14)); c.stroke();
+  c.fillStyle = C.own; c.beginPath(); c.arc(cx, cx, 6, 0, 2 * Math.PI); c.fill();
+}
+
+// ======================= loop =======================
+function frame(t) { drawPlot(t); drawPPI(t); drawCompass(); requestAnimationFrame(frame); }
+setInterval(() => { $("h-utc").textContent = new Date().toISOString().slice(11, 19); }, 500);
+
+// ======================= commands =======================
+async function cmd(body) {
+  const r = await fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r.json();
+}
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 2600); }
+$("auto").onclick = () => cmd({ cmd: "auto", on: !(S && S.auto) });
+$("stop").onclick = () => { cmd({ cmd: "stop" }); toast("All stop"); };
+$("save").onclick = async () => {
+  const r = await cmd({ cmd: "save", name: $("mapname").value.trim() || undefined });
+  toast(r.ok ? `Saved map #${r.map_id} “${r.name}”` : r.error);
+};
+$("png").onclick = () => { location.href = "/api/map.png"; };
+$("kidnap").onclick = () => { cmd({ cmd: "kidnap" }); toast("Robot kidnapped - watch the filter recover"); };
+$("reloc").onclick = () => { cmd({ cmd: "relocalize" }); toast("Particles scattered over the whole map"); };
+
+let held = new Set(), driveTimer = null;
+function drive() {
+  let l = 0, r = 0;
+  if (held.has("f")) { l += 170; r += 170; } if (held.has("b")) { l -= 140; r -= 140; }
+  if (held.has("l")) { l -= 120; r += 120; } if (held.has("r")) { l += 120; r -= 120; }
+  return [Math.max(-255, Math.min(255, l)), Math.max(-255, Math.min(255, r))];
+}
+function startDriving() {
+  if (driveTimer) return;
+  const send = () => { if (!held.size) { clearInterval(driveTimer); driveTimer = null; cmd({ cmd: "drive", l: 0, r: 0 }); return; }
+    const [l, r] = drive(); cmd({ cmd: "drive", l, r }); };
+  send(); driveTimer = setInterval(send, 150);
+}
+const KEYS = { ArrowUp: "f", w: "f", ArrowDown: "b", s: "b", ArrowLeft: "l", a: "l", ArrowRight: "r", d: "r" };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.key === " ") { held.clear(); cmd({ cmd: "stop" }); e.preventDefault(); return; }
+  const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) { held.add(k); startDriving(); e.preventDefault(); }
+});
+document.addEventListener("keyup", e => { const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) held.delete(k); });
+
+// touch / mouse drive pad (phones): hold an arrow to drive, release to stop
+document.querySelectorAll("#dpad button[data-d]").forEach(b => {
+  const d = b.dataset.d;
+  const up = () => { held.delete(d); b.classList.remove("on"); };
+  b.addEventListener("pointerdown", e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} held.add(d); b.classList.add("on"); startDriving(); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, up));
+});
+$("dpad-stop").addEventListener("pointerdown", e => { e.preventDefault(); held.clear(); cmd({ cmd: "stop" }); toast("All stop"); });
+
+// Bluetooth game controller (e.g. Cosmic Byte Stellaris) via the Gamepad API.
+// Left stick: throttle + steer (right stick also steers), D-pad drives,
+// B / Circle = stop, Start = auto-explore on/off. Keyboard and touch pad take priority.
+const GP_DEAD = 0.18;
+let gpMoving = false, gpPrev = [];
+function gpAxis(v) { return Math.abs(v) < GP_DEAD ? 0 : (v - Math.sign(v) * GP_DEAD) / (1 - GP_DEAD); }
+function gpPoll() {
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+  const gp = pads[0], label = $("gp");
+  if (!gp) {
+    label.textContent = "CONTROLLER: PRESS ANY BUTTON"; label.classList.remove("on");
+    if (gpMoving) { gpMoving = false; cmd({ cmd: "drive", l: 0, r: 0 }); }
+    return;
+  }
+  label.textContent = "CONTROLLER: " + gp.id.replace(/\s*\(.*\)$/, "").toUpperCase().slice(0, 28); label.classList.add("on");
+  const btn = i => !!(gp.buttons[i] && gp.buttons[i].pressed), edge = i => btn(i) && !gpPrev[i];
+  if (edge(1)) { held.clear(); gpMoving = false; cmd({ cmd: "stop" }); toast("All stop"); }
+  if (edge(9)) cmd({ cmd: "auto", on: !(S && S.auto) });
+  let thr = -gpAxis(gp.axes[1] || 0), turn = gpAxis(gp.axes[0] || 0);
+  const rx = gpAxis(gp.axes[2] || 0); if (Math.abs(rx) > Math.abs(turn)) turn = rx;
+  if (btn(12)) thr = 1; if (btn(13)) thr = -1; if (btn(14)) turn = -1; if (btn(15)) turn = 1;
+  gpPrev = gp.buttons.map(b => b.pressed);
+  if (held.size) return;
+  if (!thr && !turn) { if (gpMoving) { gpMoving = false; cmd({ cmd: "drive", l: 0, r: 0 }); } return; }
+  const fwd = thr >= 0 ? 190 : 150, spin = thr ? 110 : 150;
+  const l = Math.round(thr * fwd + turn * spin), r = Math.round(thr * fwd - turn * spin);
+  gpMoving = true;
+  cmd({ cmd: "drive", l: Math.max(-255, Math.min(255, l)), r: Math.max(-255, Math.min(255, r)) });
+}
+window.addEventListener("gamepaddisconnected", () => { if (gpMoving) { gpMoving = false; cmd({ cmd: "drive", l: 0, r: 0 }); } });
+setInterval(gpPoll, 120);
+
+// pan / zoom / cursor
+let drag = null;
+cv.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy }; $("ly-follow").checked = false; });
+window.addEventListener("pointerup", () => drag = null);
+cv.addEventListener("pointermove", e => {
+  const b = cv.getBoundingClientRect(); mouse = [e.clientX - b.left, e.clientY - b.top];
+  if (drag) { view.cx = drag.cx - (e.clientX - drag.x) * dpr() / view.zoom; view.cy = drag.cy - (e.clientY - drag.y) * dpr() / view.zoom; }
+});
+cv.addEventListener("pointerleave", () => mouse = null);
+cv.addEventListener("wheel", e => { e.preventDefault(); view.zoom = Math.max(1, Math.min(60, view.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); }, { passive: false });
+window.addEventListener("keydown", e => { if (e.key === "c" && e.target.tagName !== "INPUT") centre(); });
+
+poll(); pollDb(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
